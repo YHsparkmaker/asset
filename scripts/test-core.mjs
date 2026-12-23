@@ -1,0 +1,276 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const XLSX = require('xlsx');
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, '..');
+
+const moduleShim = { exports: {} };
+new Function('module', 'exports', fs.readFileSync(path.join(root, 'src', 'core.js'), 'utf8'))(moduleShim, moduleShim.exports);
+const Core = moduleShim.exports;
+
+let passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ✓ ' + name); }
+  catch (err) { console.error('  ✗ ' + name + '\n    ' + (err && err.stack || err)); process.exitCode = 1; }
+}
+function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
+function eq(a, b, msg) { if (a !== b) throw new Error((msg || 'not equal') + ': ' + JSON.stringify(a) + ' !== ' + JSON.stringify(b)); }
+
+console.log('\n资产盘点助手 · 核心逻辑测试');
+
+test('编号规范化：保留前导零、去空格、全角转半角、忽略大小写', () => {
+  eq(Core.normalizeCode(' １００３ 050268 '), '1003050268');
+  eq(Core.normalizeCode('00120'), '00120');
+  eq(Core.normalizeCode(" 'a-001 ' "), 'A-001');
+  eq(Core.normalizeCode('SN\tA 12'), 'SNA12');
+  eq(Core.normalizeCode(''), '');
+  eq(Core.normalizeCode(null), '');
+});
+
+test('自动定位表头：跳过标题行和空行', () => {
+  const matrix = [
+    ['焦作市宇华实验学校固定资产台账'],
+    [],
+    ['序号', '资产编号', '资产名称', '规格型号', '管理部门', '存放地点', '购置日期'],
+    [1, '1003050268', '电脑显示屏', 'AOC 24E2H/WW', '德育处', '综合楼109', '2023-09-01']
+  ];
+  eq(Core.detectHeaderRow(matrix), 2);
+});
+
+test('自动识别编号/名称/型号/部门/地点列', () => {
+  const parsed = Core.parseSheetMatrix([
+    ['序号', '资产编号', '资产名称', '规格型号', '管理部门', '存放地点', '购置日期'],
+    ['1', '1003050268', '电脑显示屏', 'AOC 24E2H/WW', '德育处', '综合楼109', '2023-09-01'],
+    ['2', '1003047181', '网络交换机', '华为W626E', '德育处', '综合楼109', '2022-08-20']
+  ], 0);
+  const map = Core.autoMapColumns(parsed.headers, parsed.rows);
+  eq(map.code, 1); eq(map.name, 2); eq(map.model, 3); eq(map.department, 4); eq(map.location, 5);
+});
+
+test('无表头时按内容选择最像编号的一列，并可手动指定无表头', () => {
+  const matrix = [
+    ['1', '1003050268', '电脑显示屏'],
+    ['2', '1003047181', '网络交换机'],
+    ['3', '1003050269', '教师办公电脑']
+  ];
+  const parsed = Core.parseSheetMatrix(matrix, -1);
+  eq(parsed.headers[0], '列A');
+  eq(parsed.rows.length, 3);
+  eq(Core.autoMapColumns(parsed.headers, parsed.rows).code, 1);
+});
+
+test('构建台账：空编号行忽略、保留原始行号、重复编号两份都保留', () => {
+  const parsed = Core.parseSheetMatrix([
+    ['资产编号', '资产名称', '存放地点'],
+    ['00120', '电脑', '机房'],
+    ['', '小计', ''],
+    ['00120', '电脑', '机房'],
+    ['A-001', '打印机', '办公室']
+  ], 0);
+  const ledger = Core.buildLedger(parsed, { codeCol: 0, mapping: { name: 1, location: 2 }, fileName: 'test.xlsx', sheetName: 'Sheet1' });
+  eq(ledger.rows.length, 3);
+  eq(ledger.skippedRows, 1);
+  eq(ledger.rows[0].code, '00120');
+  eq(ledger.rows[0].rowNo, 2);
+  eq(ledger.rows[1].rowNo, 4);
+  eq(ledger.rows[2].code, 'A-001');
+  eq(ledger.headers[2], '存放地点');
+});
+
+const ledger = (() => {
+  const parsed = Core.parseSheetMatrix([
+    ['资产编号', '资产名称', '规格型号', '管理部门', '存放地点'],
+    ['1003050268', '电脑显示屏', 'AOC 24E2H/WW', '德育处', '综合楼109学生社团1'],
+    ['1003047181', '网络交换机', '华为 W626E', '德育处', '综合楼109'],
+    ['1003050269', '教师办公电脑', '联想启天 M450', '教务处', '综合楼203'],
+    ['1003050270', '激光打印机', '惠普 1108', '教务处', '综合楼203'],
+    ['00120', '前导零设备', '测试型号', '总务处', '仓库'],
+    ['1003050271', '重复编号设备', '重复型号', '总务处', '仓库'],
+    ['1003050271', '重复编号设备B', '重复型号B', '总务处', '仓库']
+  ], 0);
+  return Core.buildLedger(parsed, { codeCol: 0, mapping: { name: 1, model: 2, department: 3, location: 4 }, fileName: '台账.xlsx', sheetName: 'Sheet1' });
+})();
+
+test('扫码状态机：首次匹配 / 重复扫描 / 未知异常', () => {
+  const s = Core.createState(ledger);
+  let r = Core.recordScan(s, '1003050268', { now: new Date('2026-12-23T10:00:00+08:00').getTime(), source: 'camera' });
+  eq(r.ok, true); eq(r.result.kind, 'match'); eq(r.result.count, 1);
+  r = Core.recordScan(s, '1003050268', { now: new Date('2026-12-23T10:00:05+08:00').getTime(), source: 'camera' });
+  eq(r.result.kind, 'duplicate'); eq(r.result.count, 2);
+  eq(s.scans['1003050268'].count, 2);
+  r = Core.recordScan(s, '9999999999', { now: 1000, source: 'photo' });
+  eq(r.result.kind, 'unknown'); eq(r.result.isNew, true);
+  r = Core.recordScan(s, '9999999999', { now: 2000, source: 'photo' });
+  eq(r.result.kind, 'unknown'); eq(r.result.isNew, false); eq(s.unknown['9999999999'].count, 2);
+  const st = Core.getStats(s);
+  eq(st.total, 7); eq(st.uniqueCodes, 6); eq(st.matchedRows, 1); eq(st.unmatchedRows, 6);
+  eq(st.unknownCodes, 1); eq(st.unknownScans, 2); eq(st.duplicateRowCount, 1);
+});
+
+test('前导零编号、重复台账编号匹配与统计', () => {
+  const s = Core.createState(ledger);
+  Core.recordScan(s, '00120', { now: 100 });
+  let st = Core.getStats(s);
+  eq(st.matchedRows, 1);
+  Core.recordScan(s, ' 00120 ', { now: 200 });
+  eq(s.scans['00120'].count, 2);
+  Core.recordScan(s, '1003050271', { now: 300 });
+  st = Core.getStats(s);
+  eq(st.matchedRows, 3, '重复编号的两行台账都应计入已核对');
+  eq(Core.rowsForCode(s, '1003050271').length, 2);
+  eq(s.scans['1003050271'].count, 1);
+  Core.recordScan(s, '1003050271', { now: 400 });
+  const data = Core.buildExportData(s, 123456789);
+  const row00120 = data.ledgerRows.find(r => r[0] === '00120');
+  eq(row00120[5], '已核对'); eq(row00120[6], 2);
+  const rowDup = data.ledgerRows.find(r => r[0] === '1003050271');
+  assert(rowDup[9].includes('重复编号') && rowDup[9].includes('重复扫码'), '核对备注应提示重复编号和重复扫码');
+});
+
+test('撤销栈：首次匹配、重复扫描、异常、手工标记都可正确回退', () => {
+  const s = Core.createState(ledger);
+  Core.recordScan(s, '1003050268', { now: 100 });
+  Core.recordScan(s, '1003050268', { now: 200 });
+  Core.recordScan(s, 'BAD-001', { now: 300 });
+  Core.recordScan(s, 'BAD-001', { now: 400 });
+  eq(s.undoStack.length, 4);
+  Core.undoLast(s);
+  eq(s.unknown['BAD-001'].count, 1);
+  Core.undoLast(s);
+  eq(s.unknown['BAD-001'], undefined);
+  Core.undoLast(s);
+  eq(s.scans['1003050268'].count, 1);
+  Core.undoLast(s);
+  eq(s.scans['1003050268'], undefined);
+  eq(s.lastResult, null);
+  eq(Core.undoLast(s).ok, false);
+
+  const r = Core.toggleChecked(s, '1003050269', 500);
+  eq(r.ok, true); eq(r.checked, true); eq(s.scans['1003050269'].manual, true);
+  const st = Core.getStats(s);
+  eq(st.matchedRows, 1);
+  const r2 = Core.toggleChecked(s, '1003050269', 600);
+  eq(r2.checked, false); eq(s.scans['1003050269'], undefined);
+  Core.undoLast(s);
+  eq(s.scans['1003050269'].manual, true);
+  Core.undoLast(s);
+  eq(s.scans['1003050269'], undefined);
+});
+
+test('搜索与筛选', () => {
+  const s = Core.createState(ledger);
+  Core.recordScan(s, '1003047181', { now: 100 });
+  eq(Core.filterRows(s, '交换机', 'all').length, 1);
+  eq(Core.filterRows(s, '1003050269', 'all').length, 1);
+  eq(Core.filterRows(s, '综合楼203', 'all').length, 2);
+  eq(Core.filterRows(s, '', 'checked').length, 1);
+  eq(Core.filterRows(s, '', 'unchecked').length, 6);
+  eq(Core.filterRows(s, '不存在', 'all').length, 0);
+});
+
+test('导出数据：4 个工作表结构、未核对清单、异常清单、CSV BOM 与转义', () => {
+  const s = Core.createState(ledger);
+  Core.recordScan(s, '1003050268', { now: 1766460000000, source: 'photo' });
+  Core.recordScan(s, 'UNKNOWN,"001', { now: 1766460001000, source: 'manual' });
+  const wb = Core.buildResultWorkbook(XLSX, s, 1766460010000);
+  eq(wb.SheetNames.join(','), '核对汇总,台账核对结果,未核对清单,异常条码');
+  const full = XLSX.utils.sheet_to_json(wb.Sheets['台账核对结果'], { header: 1 });
+  eq(full[0].slice(-5).join('|'), '核对状态|扫码次数|首次核对时间|最近核对时间|核对备注');
+  const matched = full.find(r => r[0] === '1003050268');
+  eq(matched[5], '已核对'); eq(String(matched[6]), '1');
+  const unmatched = XLSX.utils.sheet_to_json(wb.Sheets['未核对清单'], { header: 1 });
+  eq(unmatched.length, 1 + 6);
+  const unknown = XLSX.utils.sheet_to_json(wb.Sheets['异常条码'], { header: 1 });
+  eq(unknown.length, 2); eq(unknown[1][0], 'UNKNOWN,"001'); eq(unknown[1][4], '台账中未找到');
+  const csv = Core.unknownCsv(s, 1766460010000);
+  assert(csv.charCodeAt(0) === 0xfeff, 'CSV 应包含 UTF-8 BOM');
+  assert(csv.includes('"UNKNOWN,""001"'), 'CSV 应正确转义双引号');
+  assert(Core.exportFileName(1766460010000, 'xlsx').startsWith('资产核对结果_'));
+});
+
+test('导出列名冲突时自动追加后缀', () => {
+  const parsed = Core.parseSheetMatrix([['资产编号', '核对状态', '资产名称'], ['1003050268', '在用', '电脑']], 0);
+  const l = Core.buildLedger(parsed, { codeCol: 0, mapping: { name: 2 } });
+  const s = Core.createState(l);
+  const data = Core.buildExportData(s, 1766460010000);
+  assert(data.ledgerHeaders.includes('核对状态') && data.ledgerHeaders.includes('核对状态(2)'), '系统追加列应避免重名');
+  eq(data.ledgerRows[0][1], '在用', '原“核对状态”列内容应完整保留');
+  eq(data.ledgerRows[0][3], '未核对', '系统核对状态应写入新增列');
+});
+
+test('异常 CSV 对以 = + - @ 开头的内容加前缀，避免 Excel 公式注入', () => {
+  const s = Core.createState(ledger);
+  Core.recordScan(s, '=1+1', { now: 100 });
+  const csv = Core.unknownCsv(s, 200);
+  assert(csv.includes("'=1+1"), 'CSV 应以单引号前缀阻止公式执行');
+});
+
+test('记录模式：未导入台账直接记录编号，重复只累计次数，不产生异常', () => {
+  const s = Core.createState(null);
+  eq(Core.isRecordMode(s), true);
+  let r = Core.recordScan(s, ' 1003050268 ', { now: 1000, source: 'photo', format: 'code_128' });
+  eq(r.ok, true);
+  eq(r.result.kind, 'match');
+  eq(r.result.count, 1);
+  eq(s.lastResult.kind, 'match');
+  r = Core.recordScan(s, '1003050268', { now: 2000, source: 'manual' });
+  eq(r.result.kind, 'duplicate');
+  eq(r.result.count, 2);
+  eq(Core.recordScan(s, 'BAD-001', { now: 3000 }).result.kind, 'match');
+  eq(Object.keys(s.unknown).length, 0, '记录模式不应把编号记成异常条码');
+  const stats = Core.getRecordStats(s);
+  eq(stats.records, 2);
+  eq(stats.scanTotal, 3);
+  eq(stats.duplicateScans, 1);
+  eq(Core.getRecordList(s).length, 2);
+  eq(Core.filterRecords(s, 'bad').length, 1);
+  eq(Core.filterRecords(s, 'code_128').length, 1);
+});
+
+test('记录模式：撤销、删除与清空记录均可回退；导出结构与 CSV', () => {
+  const s = Core.createState();
+  Core.recordScan(s, '1003050268', { now: 1000, source: 'photo', format: 'code_128' });
+  Core.recordScan(s, '1003050268', { now: 2000, source: 'manual' });
+  Core.recordScan(s, '=1+1', { now: 3000, source: 'manual' });
+  Core.undoLast(s);
+  eq(s.scans['=1+1'], undefined);
+  eq(s.scans['1003050268'].count, 2);
+  const removed = Core.removeRecord(s, '1003050268');
+  eq(removed.ok, true);
+  eq(s.scans['1003050268'], undefined);
+  eq(Core.undoLast(s).ok, true);
+  eq(s.scans['1003050268'].count, 2);
+  const wb = Core.buildRecordWorkbook(XLSX, s, 1766460010000);
+  eq(wb.SheetNames.join(','), '记录汇总,扫码记录');
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets['扫码记录'], { header: 1 });
+  eq(rows[0].join('|'), '序号|资产编号|扫码次数|首次记录时间|最近记录时间|条码类型|最近来源');
+  eq(rows[1][1], '1003050268');
+  eq(String(rows[1][2]), '2');
+  eq(rows[1][6], 'manual');
+  const csv = Core.recordCsv(Object.assign(Core.createState(), { scans: { '=SUM(A1)': { count: 1, firstAt: 1000, lastAt: 1000, format: '', source: 'manual' } } }), 2000);
+  assert(csv.charCodeAt(0) === 0xfeff, '记录 CSV 应包含 UTF-8 BOM');
+  assert(csv.includes("'=SUM(A1)"), '记录 CSV 应对公式开头编号加单引号');
+  assert(Core.recordExportFileName(1766460010000, 'xlsx').startsWith('资产扫码记录_'));
+});
+
+test('性能：台账 5000 行时记录 2000 次扫码并统计', () => {
+  const rows = [['资产编号', '资产名称', '存放地点']];
+  for (let i = 0; i < 5000; i++) rows.push([String(1000000000 + i), '设备' + i, '综合楼' + (i % 50)]);
+  const parsed = Core.parseSheetMatrix(rows, 0);
+  const l = Core.buildLedger(parsed, { codeCol: 0, mapping: { name: 1, location: 2 } });
+  const s = Core.createState(l);
+  const t0 = performance.now();
+  for (let i = 0; i < 2000; i++) Core.recordScan(s, String(1000000000 + (i % 1700)), { now: 1000 + i });
+  const stats = Core.getStats(s);
+  const ms = performance.now() - t0;
+  eq(stats.matchedRows, 1700);
+  eq(stats.total, 5000);
+  assert(ms < 1500, '核心记录 2000 次耗时过长: ' + ms.toFixed(0) + 'ms');
+  console.log('    （5000 行台账 / 2000 次扫码核心处理耗时 ' + ms.toFixed(1) + ' ms）');
+});
+
+if (!process.exitCode) console.log('\n全部核心测试通过：' + passed + ' 项\n');

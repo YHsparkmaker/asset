@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f7f5">
+  <meta name="description" content="学校固定资产条码核对小工具：导入 Excel/CSV 台账，手机拍照或摄像头扫码识别条码编号，自动核对并导出结果。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="资产盘点助手">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>资产盘点助手 · 扫码核对固定资产</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" aria-label="资产盘点助手">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><rect x="5" y="7" width="2.4" height="15" rx="1.2" fill="currentColor"/><rect x="9.5" y="7" width="1.5" height="15" rx=".75" fill="currentColor"/><rect x="13" y="7" width="3" height="15" rx="1.2" fill="currentColor"/><rect x="18.5" y="7" width="1.5" height="15" rx=".75" fill="currentColor"/><rect x="22" y="7" width="2.4" height="15" rx="1.2" fill="currentColor"/><circle cx="24.5" cy="23.5" r="6.2" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="m21.9 23.5 1.8 1.8 3.4-3.7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="brand-text">
+          <strong>资产盘点助手</strong>
+          <small>扫码核对 · 本机处理</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="btnImport" class="btn btn-ghost">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>导入台账</span>
+        </button>
+        <button type="button" id="btnExport" class="btn btn-primary" disabled>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v12m0 0 4.5-4.5M12 16l-4.5-4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>导出结果</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="page">
+    <!-- 未导入台账时：记录模式说明条（工作区直接可用，不载入示例台账） -->
+    <section id="emptyState" class="record-banner card" hidden aria-labelledby="recordBannerTitle">
+      <div class="record-banner-copy">
+        <span class="eyebrow">记录模式 · 未导入台账</span>
+        <h1 id="recordBannerTitle">直接扫码，先记录资产编号。</h1>
+        <p>不导入台账也能用：拍照、连扫或手动输入的编号会直接记入记录清单，同一编号重复扫描只累计次数。导入台账后自动切换为核对模式。</p>
+        <div class="record-banner-meta" id="recordBannerMeta">已记录 0 个编号 · 共 0 次扫描</div>
+      </div>
+      <div class="record-banner-actions">
+        <button type="button" id="btnEmptyImport" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          导入台账 · 切换核对模式
+        </button>
+        <button type="button" id="btnTemplate" class="btn btn-ghost">下载导入模板</button>
+        <button type="button" id="btnHelpHero" class="btn btn-ghost">使用说明</button>
+      </div>
+    </section>
+
+    <!-- 台账加载后 -->
+    <section id="statsPanel" class="stats-panel card" hidden aria-label="核对进度">
+      <div class="stats-grid">
+        <div class="stat">
+          <span class="stat-label">台账总数</span>
+          <strong class="stat-value" id="statTotal">0</strong>
+          <span class="stat-sub" id="statTotalSub">条资产记录</span>
+        </div>
+        <div class="stat stat-ok">
+          <span class="stat-label">已核对</span>
+          <strong class="stat-value" id="statMatched">0</strong>
+          <span class="stat-sub" id="statMatchedSub">完成率 0%</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">未核对</span>
+          <strong class="stat-value" id="statUnmatched">0</strong>
+          <span class="stat-sub">还需要盘点的资产</span>
+        </div>
+        <button type="button" class="stat stat-link" id="statUnknownBtn" aria-label="查看未匹配的异常条码">
+          <span class="stat-label">异常条码 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <strong class="stat-value" id="statUnknown">0</strong>
+          <span class="stat-sub" id="statUnknownSub">台账中未找到的编号</span>
+        </button>
+      </div>
+      <div class="progress-row">
+        <span class="progress-caption">整体进度</span>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack"><div class="progress-fill" id="progressFill"></div></div>
+        <strong class="progress-pct" id="progressPct">0%</strong>
+      </div>
+    </section>
+
+    <div id="workspace" class="workspace" hidden>
+      <div class="col-left">
+        <!-- 扫码区 -->
+        <section class="card scanner-card" aria-labelledby="scannerTitle">
+          <div class="card-head">
+            <div>
+              <h2 id="scannerTitle">扫码核对</h2>
+              <p class="card-sub" id="ledgerMeta">未导入台账</p>
+            </div>
+            <span class="engine-badge" id="engineBadge"><i></i><span id="engineBadgeText">识别引擎加载中</span></span>
+          </div>
+
+          <div class="scanner-view" id="scannerView">
+            <video id="video" playsinline muted autoplay aria-label="摄像头实时画面"></video>
+            <div class="scanner-placeholder" id="scannerPlaceholder">
+              <div class="placeholder-art" aria-hidden="true">
+                <svg viewBox="0 0 120 84" fill="none"><rect x="8" y="12" width="104" height="60" rx="10" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.22)" stroke-width="1.5"/><path d="M24 30v-6h8M96 30v-6h-8M24 54v6h8M96 54v6h-8" stroke="#66e0b8" stroke-width="2.4" stroke-linecap="round"/><g fill="rgba(255,255,255,.88)"><rect x="38" y="29" width="3" height="26" rx="1.2"/><rect x="44" y="29" width="1.8" height="26" rx=".9"/><rect x="49" y="29" width="4" height="26" rx="1.2"/><rect x="56" y="29" width="2" height="26" rx="1"/><rect x="61" y="29" width="4.6" height="26" rx="1.2"/><rect x="68.5" y="29" width="2" height="26" rx="1"/><rect x="73.5" y="29" width="1.8" height="26" rx=".9"/><rect x="78" y="29" width="4" height="26" rx="1.2"/></g></svg>
+              </div>
+              <strong id="scannerPlaceholderTitle">对准资产标签上的条码</strong>
+              <span id="scannerPlaceholderText">开启摄像头连扫，或直接用手机拍照识别</span>
+            </div>
+            <div class="scan-overlay" id="scanOverlay" aria-hidden="true">
+              <div class="scan-window">
+                <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+                <div class="scan-line"></div>
+              </div>
+            </div>
+            <div class="scan-flash" id="scanFlash" aria-hidden="true"></div>
+            <div class="live-pill" id="livePill" hidden><i></i>连扫中</div>
+            <button type="button" id="btnTorch" class="torch-btn" hidden aria-label="打开补光灯" title="补光灯">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 3h6l1 5-2.5 2.5v9.5h-3v-9.5L8 8l1-5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 8h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            </button>
+            <div class="photo-busy" id="photoBusy" hidden>
+              <img id="photoPreview" alt="待识别的标签照片预览">
+              <div class="busy-shade">
+                <span class="spinner" aria-hidden="true"></span>
+                <strong id="photoBusyTitle">正在识别条码…</strong>
+                <small id="photoBusySub">整图分析中</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="scanner-actions">
+            <div class="scanner-main-actions">
+              <button type="button" id="btnCamera" class="btn btn-primary btn-lg">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.1-2h5.4l1.1 2h1.7A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12.3" r="3.2" stroke="currentColor" stroke-width="1.8"/></svg>
+                <span id="btnCameraText">开启摄像头连扫</span>
+              </button>
+              <button type="button" id="btnPhoto" class="btn btn-accent btn-lg">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.1-2h5.4l1.1 2h1.7A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 13.2h6M12 10.2v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                拍照识别
+              </button>
+            </div>
+            <div class="scanner-sub-actions">
+              <button type="button" id="btnGallery" class="btn btn-ghost btn-sm">相册选图</button>
+              <button type="button" id="btnManual" class="btn btn-ghost btn-sm">手动输入</button>
+              <button type="button" id="btnSound" class="btn btn-ghost btn-sm" aria-pressed="true">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 10v4h3l4 3V7L8 10H5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                <span id="soundLabel">提示音 开</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="scanner-tip" id="photoTip">贴准标签再拍：条码在画面中占一半左右，手机尽量与标签平行，识别更快更稳。实时连扫会持续识别并自动去重。</p>
+          <div class="inline-notice" id="insecureTip" hidden>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v5.2M12 7.6v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <div><strong>当前是局域网 HTTP 访问</strong><span>手机浏览器只允许 HTTPS 页面开启实时摄像头。直接点“拍照识别”即可调用系统相机，识别效果一样可靠；如需连续连扫，可把本工具部署到 HTTPS 地址。</span></div>
+          </div>
+          <div class="inline-error" id="cameraError" hidden role="alert"></div>
+          <div class="scan-perf" id="scanPerf" hidden></div>
+        </section>
+
+        <!-- 最近一次结果 -->
+        <section class="card result-card" id="resultCard" data-state="idle" aria-live="polite" aria-atomic="true">
+          <div class="result-icon" id="resultIcon" aria-hidden="true"></div>
+          <div class="result-main">
+            <div class="result-topline"><span class="result-kicker" id="resultKicker">等待扫码</span><span class="result-time" id="resultTime"></span></div>
+            <div class="result-code" id="resultCode">— — —</div>
+            <div class="result-title" id="resultTitle">核对结果会实时显示在这里</div>
+            <div class="result-meta" id="resultMeta">首次核对后，同一编号再次扫描会提示“重复扫描”，不会重复计数。</div>
+            <dl class="result-fields" id="resultFields" hidden></dl>
+            <div class="result-actions">
+              <button type="button" id="btnUndo" class="btn btn-ghost btn-sm" disabled>
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 7 4.5 11.5 9 16M5 11.5h8.5a5 5 0 0 1 5 5V18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                撤销上一笔
+              </button>
+              <button type="button" id="btnUnknownView" class="btn btn-ghost btn-sm" hidden>查看异常条码</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-right">
+        <!-- 台账明细 -->
+        <section class="card list-card" aria-labelledby="listTitle">
+          <div class="list-head">
+            <div>
+              <h2 id="listTitle">台账明细</h2>
+              <p class="card-sub" id="listSummary">共 0 条</p>
+            </div>
+            <button type="button" id="btnReset" class="btn btn-ghost btn-sm danger-ghost">清空核对记录</button>
+          </div>
+          <div class="list-tools">
+            <label class="search-box" for="searchInput">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <input type="search" id="searchInput" placeholder="搜索编号 / 名称 / 地点 / 型号" autocomplete="off" enterkeyhint="search">
+              <button type="button" id="btnClearSearch" class="clear-search" hidden aria-label="清空搜索">×</button>
+            </label>
+            <div class="filter-chips" id="filterChips" role="tablist" aria-label="筛选台账">
+              <button type="button" class="chip is-active" data-filter="all" role="tab" aria-selected="true">全部 <b id="chipAll">0</b></button>
+              <button type="button" class="chip" data-filter="unchecked" role="tab" aria-selected="false">未核对 <b id="chipUnchecked">0</b></button>
+              <button type="button" class="chip" data-filter="checked" role="tab" aria-selected="false">已核对 <b id="chipChecked">0</b></button>
+            </div>
+          </div>
+          <div class="ledger-head" id="ledgerHead" aria-hidden="true">
+            <span>资产编号</span><span>名称 / 型号</span><span>地点 / 部门</span><span>扫码 / 最近核对</span><span>操作</span>
+          </div>
+          <div class="ledger-list" id="ledgerList"></div>
+          <div class="list-empty" id="listEmpty" hidden>
+            <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="9" y="10" width="30" height="28" rx="5" stroke="currentColor" stroke-width="2"/><path d="M15 18h18M15 24h12M15 30h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <strong id="listEmptyTitle">还没有资产记录</strong>
+            <span id="listEmptyText">导入台账后会显示在这里</span>
+          </div>
+          <div class="list-foot">
+            <span id="listPageInfo"></span>
+            <button type="button" id="btnMore" class="btn btn-ghost btn-sm" hidden>加载更多</button>
+          </div>
+        </section>
+        <p class="privacy-note">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 2.9 8.4 7 10 4.1-1.6 7-5.6 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          台账、照片和核对记录都只在本机浏览器中处理与保存，不会上传到服务器。清除浏览器数据前请先导出结果。
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>资产盘点助手 v1.1.0</span>
+    <span class="dot">·</span>
+    <button type="button" id="btnHelpFooter" class="link-btn">使用说明</button>
+    <span class="dot">·</span>
+    <span>本地处理，保护学校资产数据</span>
+  </footer>
+
+  <!-- 隐藏的文件输入 -->
+  <input type="file" id="ledgerFile" accept=".xlsx,.xls,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden>
+  <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
+  <input type="file" id="galleryInput" accept="image/*" hidden>
+
+  <!-- 导入预览 -->
+  <div class="modal-layer" id="importModal" hidden role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <div><h3 id="importTitle">导入资产台账</h3><p id="importFileMeta">—</p></div>
+        <button type="button" class="modal-close" data-close="importModal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid" id="importFormGrid">
+          <label class="field"><span>工作表</span><select id="importSheet"></select></label>
+          <label class="field"><span>表头所在行</span><select id="importHeaderRow"></select></label>
+          <label class="field field-strong"><span>编号所在列 <i>必选</i></span><select id="importCodeCol"></select></label>
+          <label class="field"><span>资产名称列</span><select id="importNameCol"></select></label>
+          <label class="field"><span>规格型号列</span><select id="importModelCol"></select></label>
+          <label class="field"><span>存放地点列</span><select id="importLocationCol"></select></label>
+          <label class="field"><span>管理部门列</span><select id="importDeptCol"></select></label>
+        </div>
+        <div class="import-hint" id="importHint"></div>
+        <div class="preview-head"><strong>数据预览</strong><span id="importPreviewMeta"></span></div>
+        <div class="preview-wrap" id="importPreview"></div>
+        <div class="import-note" id="importNote"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close="importModal">取消</button>
+        <button type="button" id="btnConfirmImport" class="btn btn-primary">确认导入并开始核对</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 导出 -->
+  <div class="modal-layer" id="exportModal" hidden role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3 id="exportTitle">导出核对结果</h3><p>文件会直接保存到这台设备</p></div>
+        <button type="button" class="modal-close" data-close="exportModal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="export-stats" id="exportStats"></div>
+        <button type="button" class="export-option is-primary" id="btnExportXlsx">
+          <span class="export-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h8l4 4v14H6V3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5M9 12h6M9 16h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="export-copy"><strong>完整 Excel 工作簿 <em>推荐</em></strong><small>含“核对汇总、台账核对结果、未核对清单、异常条码”4 个工作表</small></span>
+          <svg class="export-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v12m0 0 4.5-4.5M12 16l-4.5-4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="export-option" id="btnExportUnknownCsv">
+          <span class="export-icon export-icon-amber"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 2.8 19h18.4L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9.5v4.5M12 16.5v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <span class="export-copy"><strong>仅异常条码 CSV</strong><small>把扫描到但台账中找不到的编号单独给同事复核</small></span>
+          <svg class="export-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v12m0 0 4.5-4.5M12 16l-4.5-4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <p class="export-note" id="exportNote">导出不会清空核对记录。换手机或清理浏览器前，建议先导出一份留档。</p>
+      </div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close="exportModal">关闭</button></div>
+    </div>
+  </div>
+
+  <!-- 手动输入 -->
+  <div class="modal-layer" id="manualModal" hidden role="dialog" aria-modal="true" aria-labelledby="manualTitle">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <div><h3 id="manualTitle">手动输入编号</h3><p>适合条码磨损、反光或使用扫码枪录入</p></div>
+        <button type="button" class="modal-close" data-close="manualModal" aria-label="关闭">×</button>
+      </div>
+      <form id="manualForm" class="modal-body" novalidate>
+        <label class="field field-strong" for="manualInput"><span>资产编号</span>
+          <textarea id="manualInput" rows="4" placeholder="例如：1003050268&#10;每行一个编号，也可以一次粘贴多个" autocomplete="off" spellcheck="false"></textarea>
+        </label>
+        <p class="form-help" id="manualHelp">输入后会自动去掉空格并忽略大小写；不在台账中的编号会进入异常清单。</p>
+        <div class="manual-error" id="manualError" hidden></div>
+        <div class="modal-foot modal-foot-inline">
+          <button type="button" class="btn btn-ghost" data-close="manualModal">取消</button>
+          <button type="submit" id="btnManualSubmit" class="btn btn-primary">立即核对</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 异常条码 -->
+  <div class="modal-layer" id="unknownModal" hidden role="dialog" aria-modal="true" aria-labelledby="unknownTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3 id="unknownTitle">异常条码</h3><p>扫描到了，但台账编号列里没有匹配项</p></div>
+        <button type="button" class="modal-close" data-close="unknownModal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="unknown-list" id="unknownList"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" id="btnCopyUnknown">复制全部编号</button>
+        <button type="button" class="btn btn-ghost" id="btnUnknownCsv2">导出 CSV</button>
+        <button type="button" class="btn btn-primary" data-close="unknownModal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 使用说明 -->
+  <div class="modal-layer" id="helpModal" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3 id="helpTitle">使用说明</h3><p>三步完成一次固定资产核对</p></div>
+        <button type="button" class="modal-close" data-close="helpModal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body help-body">
+        <div class="help-step"><span>1</span><div><strong>直接记录，或导入台账核对</strong><p>未导入台账时默认是<b>记录模式</b>：扫码、拍照或手动输入的编号直接记入记录清单，同一编号重复扫描只累计次数，可随时导出 Excel / CSV。点击“导入台账”选择 .xlsx / .xls / .csv 后切换为核对模式：工具会自动找表头、识别“资产编号”等列，也可在预览里手动调整列；编号为空的行会自动忽略。</p></div></div>
+        <div class="help-step"><span>2</span><div><strong>扫码核对</strong><p><b>实时连扫：</b>需要 HTTPS 或电脑本机 localhost 访问，开启后把条码放进取景框，同一张标签一直停留只记一次，移开再扫会提示“重复扫描”。<br><b>拍照识别：</b>局域网 HTTP 也能用，点“拍照识别”直接调用系统相机；照片可以略倾斜，工具会自动裁剪放大并做小角度纠偏。<br><b>手动输入：</b>支持一次粘贴多行编号。</p></div></div>
+        <div class="help-step"><span>3</span><div><strong>导出结果</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
+        <div class="help-tip"><strong>让识别更快更准</strong><ul><li>让条码占画面宽度约一半，手机与标签尽量平行，对焦清晰后再拍。</li><li>避免反光和手指遮挡；光线不足时可用实时连扫右上角的补光灯。</li><li>优先用“拍照识别”或部署到 HTTPS 后使用实时连扫；识别引擎全部内置于本工具，不依赖外网。</li></ul></div>
+      </div>
+      <div class="modal-foot"><button type="button" class="btn btn-primary" data-close="helpModal">知道了</button></div>
+    </div>
+  </div>
+
+  <!-- 确认框 -->
+  <div class="modal-layer modal-layer-top" id="confirmModal" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal modal-xs">
+      <div class="modal-head">
+        <div><h3 id="confirmTitle">确认操作</h3></div>
+      </div>
+      <div class="modal-body"><p id="confirmMessage" class="confirm-message"></p></div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" id="btnConfirmCancel">取消</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmOk">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="core.js"></script>
+  <script src="decoder.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

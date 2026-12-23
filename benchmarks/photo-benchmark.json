@@ -1,0 +1,231 @@
+{
+  "generatedAt": "2026-12-23T11:19:20.288Z",
+  "browser": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "total": 20,
+  "passed": 20,
+  "accuracy": 1,
+  "medianDecodeMs": 410,
+  "p90DecodeMs": 1400,
+  "results": [
+    {
+      "file": "samples/monitor.jpg",
+      "label": "monitor / 原图",
+      "expected": "1003050268",
+      "got": "1003050268",
+      "ok": true,
+      "state": "match",
+      "decodeMs": 230,
+      "wallMs": 478,
+      "perf": "照片识别 · 整图识别 · 用时 0.23 秒"
+    },
+    {
+      "file": "samples/switch.jpg",
+      "label": "switch / 原图",
+      "expected": "1003047181",
+      "got": "1003047181",
+      "ok": true,
+      "state": "match",
+      "decodeMs": 180,
+      "wallMs": 254,
+      "perf": "照片识别 · 中央区域 + 5°纠偏 · 用时 0.18 秒"
+    },
+    {
+      "file": "samples/variants/monitor_blur1.jpg",
+      "label": "monitor / blur1",
+      "expected": "1003050268",
+      "got": "1003050268",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 100,
+      "wallMs": 178,
+      "perf": "照片识别 · 中央区域放大识别 · 用时 0.10 秒"
+    },
+    {
+      "file": "samples/variants/monitor_bright.jpg",
+      "label": "monitor / bright",
+      "expected": "1003050268",
+      "got": "1003050268",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 560,
+      "wallMs": 632,
+      "perf": "照片识别 · 中央区域 + 1.5°纠偏 · 用时 0.56 秒"
+    },
+    {
+      "file": "samples/variants/monitor_dark.jpg",
+      "label": "monitor / dark",
+      "expected": "1003050268",
+      "got": "1003050268",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 410,
+      "wallMs": 491,
+      "perf": "照片识别 · 中央区域 + 3°纠偏 · 用时 0.41 秒"
+    },
+    {
+      "file": "samples/variants/monitor_lowcontrast.jpg",
+      "label": "monitor / lowcontrast",
+      "expected": "1003050268",
+      "got": "1003050268",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 100,
+      "wallMs": 163,
+      "perf": "照片识别 · 中央区域放大识别 · 用时 0.10 秒"
+    },
+    {
+      "file": "samples/variants/monitor_rot-5.jpg",
+      "label": "monitor / rot-5",
+      "expected": "1003050268",
+      "got": "1003050268",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 420,
+      "wallMs": 505,
+      "perf": "照片识别 · 中央区域 + 3°纠偏 · 用时 0.42 秒"
+    },
+    {
+      "file": "samples/variants/monitor_rot-8.jpg",
+      "label": "monitor / rot-8",
+      "expected": "1003050268",
+      "got": "1003050268",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 190,
+      "wallMs": 258,
+      "perf": "照片识别 · 中央区域 + 5°纠偏 · 用时 0.19 秒"
+    },
+    {
+      "file": "samples/variants/monitor_rot5.jpg",
+      "label": "monitor / rot5",
+      "expected": "1003050268",
+      "got": "1003050268",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 470,
+      "wallMs": 542,
+      "perf": "照片识别 · 中央区域 + 3°纠偏 · 用时 0.47 秒"
+    },
+    {
+      "file": "samples/variants/monitor_rot8.jpg",
+      "label": "monitor / rot8",
+      "expected": "1003050268",
+      "got": "1003050268",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 2400,
+      "wallMs": 2477,
+      "perf": "照片识别 · 中上区域 + 10.5°纠偏 · 用时 2.4 秒"
+    },
+    {
+      "file": "samples/variants/monitor_small.jpg",
+      "label": "monitor / small",
+      "expected": "1003050268",
+      "got": "1003050268",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 60,
+      "wallMs": 134,
+      "perf": "照片识别 · 中央区域放大识别 · 用时 0.06 秒"
+    },
+    {
+      "file": "samples/variants/switch_blur1.jpg",
+      "label": "switch / blur1",
+      "expected": "1003047181",
+      "got": "1003047181",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 1000,
+      "wallMs": 1101,
+      "perf": "照片识别 · 中央区域 + 5°纠偏 · 用时 1.0 秒"
+    },
+    {
+      "file": "samples/variants/switch_bright.jpg",
+      "label": "switch / bright",
+      "expected": "1003047181",
+      "got": "1003047181",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 140,
+      "wallMs": 212,
+      "perf": "照片识别 · 中央区域 + 5°纠偏 · 用时 0.14 秒"
+    },
+    {
+      "file": "samples/variants/switch_dark.jpg",
+      "label": "switch / dark",
+      "expected": "1003047181",
+      "got": "1003047181",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 1000,
+      "wallMs": 1072,
+      "perf": "照片识别 · 中央区域 + 5°纠偏 · 用时 1.0 秒"
+    },
+    {
+      "file": "samples/variants/switch_lowcontrast.jpg",
+      "label": "switch / lowcontrast",
+      "expected": "1003047181",
+      "got": "1003047181",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 1000,
+      "wallMs": 1064,
+      "perf": "照片识别 · 中央区域 + 5°纠偏 · 用时 1.00 秒"
+    },
+    {
+      "file": "samples/variants/switch_rot-5.jpg",
+      "label": "switch / rot-5",
+      "expected": "1003047181",
+      "got": "1003047181",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 1400,
+      "wallMs": 1528,
+      "perf": "照片识别 · 中央区域 + 10°纠偏 · 用时 1.4 秒"
+    },
+    {
+      "file": "samples/variants/switch_rot-8.jpg",
+      "label": "switch / rot-8",
+      "expected": "1003047181",
+      "got": "1003047181",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 1500,
+      "wallMs": 1611,
+      "perf": "照片识别 · 中央区域 + 13°纠偏 · 用时 1.5 秒"
+    },
+    {
+      "file": "samples/variants/switch_rot5.jpg",
+      "label": "switch / rot5",
+      "expected": "1003047181",
+      "got": "1003047181",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 70,
+      "wallMs": 150,
+      "perf": "照片识别 · 整图识别 · 用时 0.07 秒"
+    },
+    {
+      "file": "samples/variants/switch_rot8.jpg",
+      "label": "switch / rot8",
+      "expected": "1003047181",
+      "got": "1003047181",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 130,
+      "wallMs": 209,
+      "perf": "照片识别 · 中央区域放大识别 · 用时 0.13 秒"
+    },
+    {
+      "file": "samples/variants/switch_small.jpg",
+      "label": "switch / small",
+      "expected": "1003047181",
+      "got": "1003047181",
+      "ok": true,
+      "state": "duplicate",
+      "decodeMs": 140,
+      "wallMs": 212,
+      "perf": "照片识别 · 中央区域 + 5°纠偏 · 用时 0.14 秒"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+node_modules/
+*.log
+tmp-*
+.DS_Store
+Thumbs.db
+
+# 本地部署/运维过程资料
+.team/
+
+# Excel 临时锁文件与本地真实台账（不随源码发布）
+~$*
+固定资产台账_纸质清单整理版.xlsx

@@ -1,0 +1,22 @@
+{
+  "name": "asset-check-assistant",
+  "version": "1.1.0",
+  "private": true,
+  "description": "学校固定资产条码核对小工具：手机拍照或摄像头扫码，导入 Excel/CSV 台账并导出核对结果。",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "node scripts/build.mjs",
+    "fixtures": "node scripts/make-fixtures.mjs",
+    "test": "node scripts/test-core.mjs",
+    "test:e2e": "node scripts/build.mjs && node scripts/e2e.mjs",
+    "bench": "node scripts/bench-photos.mjs"
+  },
+  "dependencies": {
+    "xlsx": "0.18.5",
+    "zxing-wasm": "3.1.9"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

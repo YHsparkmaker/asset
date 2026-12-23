@@ -1,0 +1,17 @@
+{
+  "name": "资产盘点助手 · 扫码核对固定资产",
+  "short_name": "资产盘点",
+  "description": "导入学校固定资产 Excel/CSV 台账，用手机扫码或拍照识别条码编号，自动核对并导出结果。",
+  "lang": "zh-CN",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f2f6f3",
+  "theme_color": "#f2f6f3",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

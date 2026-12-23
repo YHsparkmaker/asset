@@ -1,0 +1,538 @@
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import net from 'node:net';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from 'playwright-core';
+import { createFakeCameraY4M } from './make-fake-camera.mjs';
+
+const require = createRequire(import.meta.url);
+const XLSX = require('xlsx');
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, '..');
+const shotDir = path.join(root, 'screenshots');
+await fsp.mkdir(shotDir, { recursive: true });
+
+function findBrowser() {
+  const list = [
+    process.env.CHROME_PATH,
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Microsoft/Edge/Application/msedge.exe'
+  ].filter(Boolean);
+  for (const p of list) if (fs.existsSync(p)) return p;
+  throw new Error('未找到 Chrome 或 Edge，可通过环境变量 CHROME_PATH 指定浏览器路径');
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const s = net.createServer();
+    s.on('error', reject);
+    s.listen(0, '0.0.0.0', () => { const p = s.address().port; s.close(() => resolve(p)); });
+  });
+}
+async function waitForServer(port, tries = 60) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${port}/healthz`);
+      if (r.ok) return true;
+    } catch (e) {}
+    await new Promise(r => setTimeout(r, 100));
+  }
+  return false;
+}
+function lanAddress() {
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const n of nets[name] || []) if (n.family === 'IPv4' && !n.internal) return n.address;
+  }
+  return null;
+}
+
+let passed = 0;
+const failures = [];
+function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
+function eq(a, b, msg) { if (a !== b) throw new Error((msg || 'not equal') + ': ' + JSON.stringify(a) + ' !== ' + JSON.stringify(b)); }
+async function check(name, fn) {
+  const t0 = Date.now();
+  try {
+    await fn();
+    passed++;
+    console.log(`  ✓ ${name} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  } catch (err) {
+    failures.push({ name, err });
+    console.error(`  ✗ ${name}\n    ${err && err.stack || err}`);
+  }
+}
+function trackErrors(page) {
+  const errors = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
+  return errors;
+}
+async function waitPhotoIdle(page) {
+  await page.waitForFunction(() => document.querySelector('#photoBusy').hidden && !document.querySelector('#btnPhoto').disabled, null, { timeout: 60000 });
+}
+async function uploadPhoto(page, file) {
+  await page.locator('#photoInput').setInputFiles(file);
+  await waitPhotoIdle(page);
+  await page.waitForTimeout(80);
+}
+
+const browserPath = findBrowser();
+const port = await freePort();
+const base = `http://127.0.0.1:${port}`;
+const server = spawn(process.execPath, [path.join(root, 'server.mjs')], {
+  cwd: root, env: { ...process.env, PORT: String(port), HOST: '0.0.0.0' }, stdio: ['ignore', 'pipe', 'pipe']
+});
+let serverLog = '';
+server.stdout.on('data', d => { serverLog += d.toString(); });
+server.stderr.on('data', d => { serverLog += d.toString(); });
+const ready = await waitForServer(port);
+if (!ready) { console.error('本地服务启动失败：\n' + serverLog); server.kill(); process.exit(1); }
+const y4m = path.join(os.tmpdir(), 'asset-check-fake-camera-' + process.pid + '.y4m');
+let fakeVideoReady = false;
+try { await createFakeCameraY4M(y4m); fakeVideoReady = true; } catch (e) { console.warn('生成模拟摄像头视频失败，将跳过实时连扫测试：' + e.message); }
+
+console.log('\n资产盘点助手 · 浏览器端到端测试');
+console.log('浏览器：' + browserPath + '  端口：' + port);
+
+let browser;
+try {
+  await check('记录模式：未导入台账直接记录、累计、搜索、撤销/删除、导出、刷新保留，导入后切换核对模式', async () => {
+    const recBrowser = await chromium.launch({ executablePath: browserPath, headless: true });
+    const context = await recBrowser.newContext({ viewport: { width: 1280, height: 950 }, locale: 'zh-CN', acceptDownloads: true });
+    const page = await context.newPage();
+    const errors = trackErrors(page);
+    await page.goto(base, { waitUntil: 'networkidle' });
+    assert(await page.locator('#emptyState').isVisible(), '应显示记录模式说明条');
+    assert((await page.locator('#emptyState').innerText()).includes('记录模式'), '应明确提示记录模式');
+    assert(await page.locator('#workspace').isVisible(), '记录模式下工作区应直接可用');
+    eq(await page.evaluate(() => window.__assetApp.getState().ledger), null, '默认不应载入示例台账');
+
+    await page.locator('#btnManual').click();
+    eq(await page.locator('#btnManualSubmit').innerText(), '立即记录', '记录模式手动输入按钮应为“立即记录”');
+    await page.locator('#manualInput').fill('1003050268\nBAD-001\n 1003050268 ');
+    await page.locator('#manualForm button[type=submit]').click();
+    await page.waitForTimeout(200);
+    eq(await page.locator('#resultCard').getAttribute('data-state'), 'duplicate');
+    eq(await page.locator('#resultCode').innerText(), '1003050268');
+    eq(await page.locator('#resultKicker').innerText(), '重复扫描 · 已记录过');
+    eq(await page.locator('#ledgerList .ledger-row').count(), 2, '应记录 2 个不重复编号');
+    eq(await page.locator('#recordBannerMeta').innerText(), '已记录 2 个编号 · 共 3 次扫描');
+    eq(await page.evaluate(() => window.__assetApp.getState().scans['1003050268'].count), 2);
+    assert(await page.locator('#statsPanel').isHidden(), '记录模式不应显示台账核对统计');
+    assert(await page.locator('#btnExport').isEnabled(), '有记录后应允许导出');
+
+    await page.locator('#searchInput').fill('BAD-001');
+    await page.waitForTimeout(80);
+    eq(await page.locator('#ledgerList .ledger-row').count(), 1, '记录清单应支持按编号搜索');
+    await page.locator('#btnClearSearch').click();
+    eq(await page.locator('#ledgerList .ledger-row').count(), 2);
+
+    await page.locator('#ledgerList [data-delete-code="BAD-001"]').click();
+    await page.waitForTimeout(120);
+    eq(await page.locator('#ledgerList .ledger-row').count(), 1, '应可删除单条记录');
+    await page.locator('#btnUndo').click();
+    await page.waitForTimeout(120);
+    eq(await page.locator('#ledgerList .ledger-row').count(), 2, '删除后应可撤销恢复');
+
+    await page.locator('#btnExport').click();
+    await page.locator('#exportModal').waitFor({ state: 'visible' });
+    eq(await page.locator('#exportTitle').innerText(), '导出扫码记录');
+    assert((await page.locator('#exportStats').innerText()).includes('已记录编号'));
+    const [xlsxDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#btnExportXlsx').click()
+    ]);
+    assert(xlsxDl.suggestedFilename().startsWith('资产扫码记录_') && xlsxDl.suggestedFilename().endsWith('.xlsx'), '应下载记录模式 Excel');
+    await page.locator('#btnExport').click();
+    await page.locator('#exportModal').waitFor({ state: 'visible' });
+    const [csvDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#btnExportUnknownCsv').click()
+    ]);
+    assert(csvDl.suggestedFilename().startsWith('资产扫码记录_') && csvDl.suggestedFilename().endsWith('.csv'), '应下载记录模式 CSV');
+
+    await page.waitForTimeout(350);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForFunction(() => !document.querySelector('#workspace').hidden);
+    assert(await page.locator('#emptyState').isVisible(), '刷新后无台账应仍在记录模式');
+    eq(await page.locator('#recordBannerMeta').innerText(), '已记录 2 个编号 · 共 3 次扫描', '刷新后记录应保留');
+    eq(await page.locator('#ledgerList .ledger-row').count(), 2);
+    eq(await page.evaluate(() => window.__assetApp.getState().ledger), null);
+
+    await page.locator('#ledgerFile').setInputFiles(path.join(root, 'examples', '示例学校资产台账.xlsx'));
+    await page.locator('#importModal').waitFor({ state: 'visible' });
+    assert((await page.locator('#importNote').innerText()).includes('记录模式'), '有记录模式下导入应提示将切换并清空记录');
+    await page.locator('#btnConfirmImport').click();
+    await page.locator('#confirmModal').waitFor({ state: 'visible' });
+    assert((await page.locator('#confirmTitle').innerText()).includes('切换核对模式'));
+    await page.locator('#btnConfirmOk').click();
+    await page.waitForTimeout(350);
+    assert(await page.locator('#emptyState').isHidden(), '导入台账后应退出记录模式说明');
+    assert(await page.locator('#statsPanel').isVisible(), '导入台账后应显示核对统计');
+    eq(await page.locator('#statTotal').innerText(), '15');
+    const st = await page.evaluate(() => ({ ledger: !!window.__assetApp.getState().ledger, scans: Object.keys(window.__assetApp.getState().scans).length }));
+    eq(st.ledger, true, '导入后应进入核对模式');
+    eq(st.scans, 0);
+    eq(errors.length, 0, '记录模式不应有 JS 错误：' + errors.join(' | '));
+    await context.close();
+    await recBrowser.close();
+  });
+
+  // 1. 桌面端主流程
+  await check('桌面端：Excel 导入 → 两张标签照片识别 → 重复扫描 → 手工/撤销 → 导出 → 刷新持久化 → 替换与重置', async () => {
+    browser = await chromium.launch({ executablePath: browserPath, headless: true });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, locale: 'zh-CN', acceptDownloads: true });
+    const page = await context.newPage();
+    const errors = trackErrors(page);
+    await page.goto(base, { waitUntil: 'networkidle' });
+    eq(await page.title(), '资产盘点助手 · 扫码核对固定资产');
+    assert(await page.locator('#emptyState').isVisible(), '首次打开应显示引导页');
+    assert(await page.locator('#workspace').isVisible(), '未导入台账时应直接进入记录模式工作区');
+    assert((await page.locator('#emptyState').innerText()).includes('记录模式'), '首次打开应提示当前为记录模式');
+    eq(await page.locator('#btnDemo').count(), 0, '不应默认载入或展示示例台账');
+    eq(await page.evaluate(() => window.__assetApp.getState().ledger), null, '未导入台账时 state.ledger 应为空');
+    assert(await page.locator('#btnExport').isDisabled(), '未导入台账时导出按钮应禁用');
+    await page.screenshot({ path: path.join(shotDir, 'desktop-empty.png'), fullPage: true });
+
+    // Excel 导入
+    await page.locator('#ledgerFile').setInputFiles(path.join(root, 'examples', '示例学校资产台账.xlsx'));
+    await page.locator('#importModal').waitFor({ state: 'visible' });
+    eq(await page.locator('#importHeaderRow').inputValue(), '2', '带标题行的表格应自动跳到第 3 行作为表头');
+    eq(await page.locator('#importCodeCol').inputValue(), '0');
+    eq(await page.locator('#importNameCol').inputValue(), '1');
+    eq(await page.locator('#importLocationCol').inputValue(), '4');
+    assert((await page.locator('#importHint').innerText()).includes('15 行有编号'), '导入预览应显示 15 行有效编号');
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(shotDir, 'desktop-import-modal.png') });
+    await page.locator('#btnConfirmImport').click();
+    await page.locator('#workspace').waitFor({ state: 'visible' });
+    eq(await page.locator('#statTotal').innerText(), '15');
+    assert((await page.locator('#ledgerMeta').innerText()).includes('示例学校资产台账.xlsx'));
+
+    // 照片识别：第一张整图识别，第二张倾斜标签做纠偏
+    await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));
+    eq(await page.locator('#resultCard').getAttribute('data-state'), 'match');
+    eq(await page.locator('#resultCode').innerText(), '1003050268');
+    const perf1 = await page.locator('#scanPerf').innerText();
+    assert(perf1.includes('照片识别') && perf1.includes('秒'), '应显示照片识别耗时：' + perf1);
+    eq(await page.locator('#statMatched').innerText(), '1');
+
+    await uploadPhoto(page, path.join(root, 'samples', 'switch.jpg'));
+    eq(await page.locator('#resultCard').getAttribute('data-state'), 'match');
+    eq(await page.locator('#resultCode').innerText(), '1003047181');
+    const perf2 = await page.locator('#scanPerf').innerText();
+    assert(perf2.includes('5°纠偏'), '倾斜标签应通过纠偏识别：' + perf2);
+    eq(await page.locator('#statMatched').innerText(), '2');
+    eq(await page.locator('#statUnknown').innerText(), '0');
+
+    // 重复扫描：不重复计数
+    await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));
+    eq(await page.locator('#resultCard').getAttribute('data-state'), 'duplicate');
+    assert((await page.locator('#resultMeta').innerText()).includes('第 2 次'), '重复扫描应显示次数');
+    eq(await page.locator('#statMatched').innerText(), '2');
+    assert(await page.evaluate(() => window.__assetApp.getState().scans['1003050268'].count === 2), '扫码次数应为 2');
+    await page.waitForTimeout(2700);
+    await page.screenshot({ path: path.join(shotDir, 'desktop-workspace.png'), fullPage: true });
+
+    // 手工输入 + 撤销
+    await page.locator('#btnManual').click();
+    await page.locator('#manualInput').fill('9999000011');
+    await page.locator('#manualForm button[type=submit]').click();
+    await page.waitForTimeout(150);
+    eq(await page.locator('#resultCard').getAttribute('data-state'), 'unknown');
+    eq(await page.locator('#statUnknown').innerText(), '1');
+    await page.locator('#btnUndo').click();
+    await page.waitForTimeout(100);
+    eq(await page.locator('#statUnknown').innerText(), '0');
+    eq(await page.locator('#statMatched').innerText(), '2');
+    await page.locator('#btnManual').click();
+    await page.locator('#manualInput').fill('9999000011\n1003050271');
+    await page.locator('#manualForm button[type=submit]').click();
+    await page.waitForTimeout(150);
+    eq(await page.locator('#statMatched').innerText(), '3');
+    eq(await page.locator('#statUnknown').innerText(), '1');
+    await page.locator('#btnUndo').click();
+    await page.waitForTimeout(100);
+    eq(await page.locator('#statMatched').innerText(), '2');
+    eq(await page.locator('#statUnknown').innerText(), '1');
+
+    // 搜索 / 筛选 / 单行手工标记
+    await page.locator('#searchInput').fill('交换机');
+    await page.waitForTimeout(100);
+    eq(await page.locator('#ledgerList .ledger-row').count(), 1);
+    await page.locator('#btnClearSearch').click();
+    await page.locator('#filterChips [data-filter=checked]').click();
+    eq(await page.locator('#ledgerList .ledger-row').count(), 2);
+    await page.locator('#filterChips [data-filter=unchecked]').click();
+    eq(await page.locator('#ledgerList .ledger-row').count(), 13);
+    await page.locator('#filterChips [data-filter=all]').click();
+    const toggleBtn = page.locator('#ledgerList .ledger-row', { hasText: '1003050269' }).locator('[data-toggle-code]');
+    await toggleBtn.click();
+    await page.waitForTimeout(100);
+    eq(await page.locator('#statMatched').innerText(), '3');
+    await page.locator('#ledgerList .ledger-row', { hasText: '1003050269' }).locator('[data-toggle-code]').click();
+    await page.waitForTimeout(100);
+    eq(await page.locator('#statMatched').innerText(), '2');
+
+    // 导出 Excel 并读回校验
+    await page.locator('#btnExport').click();
+    await page.locator('#exportModal').waitFor({ state: 'visible' });
+    await page.waitForTimeout(260);
+    await page.screenshot({ path: path.join(shotDir, 'desktop-export-modal.png') });
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#btnExportXlsx').click()]);
+    const exportPath = path.join(os.tmpdir(), 'asset-check-e2e-' + Date.now() + '.xlsx');
+    await download.saveAs(exportPath);
+    assert(/^资产核对结果_\d{8}_\d{4}\.xlsx$/.test(download.suggestedFilename()), '导出文件名格式：' + download.suggestedFilename());
+    const wb = XLSX.readFile(exportPath);
+    eq(wb.SheetNames.join(','), '核对汇总,台账核对结果,未核对清单,异常条码');
+    const fullSheet = XLSX.utils.sheet_to_json(wb.Sheets['台账核对结果'], { header: 1 });
+    eq(fullSheet.length, 16, '导出台账应为表头 + 15 行');
+    const rMonitor = fullSheet.find(r => r[0] === '1003050268');
+    const rSwitch = fullSheet.find(r => r[0] === '1003047181');
+    const rUnchecked = fullSheet.find(r => r[0] === '1003050269');
+    const cStatus = fullSheet[0].indexOf('核对状态');
+    const cCount = fullSheet[0].indexOf('扫码次数');
+    assert(cStatus >= 7 && cCount >= 7, '导出列应包含系统核对状态和扫码次数：' + fullSheet[0].join('|'));
+    eq(rMonitor[cStatus], '已核对'); eq(Number(rMonitor[cCount]), 2);
+    eq(rSwitch[cStatus], '已核对');
+    eq(rUnchecked[cStatus], '未核对');
+    const unknownSheet = XLSX.utils.sheet_to_json(wb.Sheets['异常条码'], { header: 1 });
+    eq(unknownSheet.length, 2);
+    eq(String(unknownSheet[1][0]), '9999000011');
+    const unmatchedSheet = XLSX.utils.sheet_to_json(wb.Sheets['未核对清单'], { header: 1 });
+    eq(unmatchedSheet.length, 1 + 13, '未核对清单应为表头 + 13 行');
+    await fsp.rm(exportPath, { force: true });
+
+    // 异常 CSV 导出
+    await page.locator('#btnExport').click();
+    await page.locator('#exportModal').waitFor({ state: 'visible' });
+    const [csvDownload] = await Promise.all([page.waitForEvent('download'), page.locator('#btnExportUnknownCsv').click()]);
+    const csvPath = path.join(os.tmpdir(), 'asset-check-e2e-' + Date.now() + '.csv');
+    await csvDownload.saveAs(csvPath);
+    const csv = await fsp.readFile(csvPath, 'utf8');
+    assert(csv.charCodeAt(0) === 0xfeff, '异常 CSV 应包含 BOM');
+    assert(csv.includes('9999000011'), '异常 CSV 应包含未匹配编号');
+    await fsp.rm(csvPath, { force: true });
+
+    // 异常弹窗
+    await page.locator('#statUnknownBtn').click();
+    await page.locator('#unknownModal').waitFor({ state: 'visible' });
+    eq(await page.locator('#unknownList .unknown-item').count(), 1);
+    await page.waitForTimeout(260);
+    await page.screenshot({ path: path.join(shotDir, 'desktop-unknown-modal.png') });
+    await page.locator('#unknownModal .modal-foot [data-close]').click();
+
+    // 刷新后仍保留
+    await page.waitForTimeout(350);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForFunction(() => !document.querySelector('#workspace').hidden, null, { timeout: 10000 });
+    eq(await page.locator('#statTotal').innerText(), '15');
+    eq(await page.locator('#statMatched').innerText(), '2');
+    eq(await page.locator('#statUnknown').innerText(), '1');
+    await page.locator('#filterChips [data-filter=checked]').click();
+    eq(await page.locator('#ledgerList .ledger-row').count(), 2, '刷新后列表应显示已核对的 2 行');
+    await page.locator('#filterChips [data-filter=all]').click();
+
+    // 导入 CSV：有记录时先确认；取消不丢数据，确认后替换
+    await page.locator('#ledgerFile').setInputFiles(path.join(root, 'examples', '示例台账_带标题行.csv'));
+    await page.locator('#importModal').waitFor({ state: 'visible' });
+    assert((await page.locator('#importHint').innerText()).includes('5 行有编号'), 'CSV 应解析出 5 行');
+    assert((await page.locator('#importNote').innerText()).includes('清空'), '已有记录时导入应提示会清空记录');
+    await page.locator('#btnConfirmImport').click();
+    await page.locator('#confirmModal').waitFor({ state: 'visible' });
+    await page.locator('#btnConfirmCancel').click();
+    await page.waitForTimeout(120);
+    eq(await page.locator('#statTotal').innerText(), '15', '取消替换后应保留原台账');
+    await page.locator('#ledgerFile').setInputFiles(path.join(root, 'examples', '示例台账_带标题行.csv'));
+    await page.locator('#importModal').waitFor({ state: 'visible' });
+    await page.locator('#btnConfirmImport').click();
+    await page.locator('#confirmModal').waitFor({ state: 'visible' });
+    await page.locator('#btnConfirmOk').click();
+    await page.waitForTimeout(350);
+    eq(await page.locator('#statTotal').innerText(), '5');
+    eq(await page.locator('#statMatched').innerText(), '0');
+    assert((await page.locator('#ledgerMeta').innerText()).includes('示例台账_带标题行.csv'));
+
+    // 清空核对记录（保留台账）
+    await page.locator('#ledgerList .ledger-row').first().locator('[data-toggle-code]').click();
+    await page.waitForTimeout(100);
+    eq(await page.locator('#statMatched').innerText(), '1');
+    await page.locator('#btnReset').click();
+    await page.locator('#confirmModal').waitFor({ state: 'visible' });
+    await page.locator('#btnConfirmOk').click();
+    await page.waitForTimeout(200);
+    eq(await page.locator('#statTotal').innerText(), '5');
+    eq(await page.locator('#statMatched').innerText(), '0');
+    eq(errors.length, 0, '页面不应有 JS 错误：' + errors.join(' | '));
+    await context.close();
+  });
+
+  // 2. 单文件离线版（file://）
+  await check('离线单文件：file:// 直接打开，内置引擎识别两张标签照片', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'zh-CN' });
+    const page = await context.newPage();
+    const errors = trackErrors(page);
+    await page.goto(pathToFileURL(path.join(root, '资产盘点助手.html')).href, { waitUntil: 'load' });
+    assert(await page.locator('#emptyState').isVisible(), '离线文件应能正常渲染引导页');
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(shotDir, 'mobile-empty.png'), fullPage: true });
+    await page.waitForFunction(() => /就绪|失败/.test(document.querySelector('#engineBadgeText').textContent), null, { timeout: 30000 });
+    assert((await page.locator('#engineBadgeText').innerText()).includes('就绪'), '离线单文件应成功加载内联解码 Worker');
+    await uploadPhoto(page, path.join(root, 'samples', 'switch.jpg'));
+    eq(await page.locator('#resultCard').getAttribute('data-state'), 'match');
+    eq(await page.locator('#resultCode').innerText(), '1003047181');
+    await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));
+    eq(await page.locator('#resultCode').innerText(), '1003050268');
+    eq(await page.locator('#ledgerList .ledger-row').count(), 2, '记录模式应列出 2 个已记录编号');
+    eq(await page.evaluate(() => window.__assetApp.getState().ledger), null, '离线记录模式不应载入示例台账');
+    const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    eq(overflow.sw, overflow.iw, '手机宽度下不应出现横向滚动');
+    await page.waitForTimeout(2700);
+    await page.screenshot({ path: path.join(shotDir, 'mobile-workspace.png'), fullPage: true });
+    eq(errors.length, 0, '离线页面不应有 JS 错误：' + errors.join(' | '));
+    await context.close();
+  });
+
+  // 3. 局域网 HTTP 手机访问（无 getUserMedia 权限时改用拍照）
+  const lanIp = lanAddress();
+  if (lanIp) {
+    await check('手机经局域网 HTTP 访问：禁用实时连扫、明确提示，拍照识别仍可用', async () => {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'zh-CN' });
+      const page = await context.newPage();
+      const errors = trackErrors(page);
+      let reachable = false;
+      try {
+        const resp = await page.goto(`http://${lanIp}:${port}`, { waitUntil: 'networkidle', timeout: 8000 });
+        reachable = !!(resp && resp.ok);
+      } catch (e) {}
+      if (!reachable) { console.log('    （当前网络环境无法通过局域网 IP 回环访问，跳过）'); await context.close(); return; }
+      await page.waitForTimeout(200);
+      assert(await page.evaluate(() => window.isSecureContext === false), '局域网 HTTP 应为非安全上下文');
+      assert(await page.locator('#btnCamera').isDisabled(), '非 HTTPS 下实时连扫按钮应禁用');
+      assert(await page.locator('#insecureTip').isVisible(), '应显示 HTTP 拍照提示');
+      await uploadPhoto(page, path.join(root, 'samples', 'switch.jpg'));
+      eq(await page.locator('#resultCard').getAttribute('data-state'), 'match');
+      eq(await page.locator('#resultCode').innerText(), '1003047181');
+      const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+      eq(overflow.sw, overflow.iw, '手机宽度下不应出现横向滚动');
+      eq(errors.length, 0, '局域网页面不应有 JS 错误：' + errors.join(' | '));
+      await context.close();
+    });
+  }
+
+  // 3.5 PWA 离线缓存：Service Worker 生效后断网刷新仍可扫码
+  await check('PWA 离线：Service Worker 缓存生效后断网刷新，仍能导入示例并识别标签照片', async () => {
+    const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, locale: 'zh-CN' });
+    const page = await context.newPage();
+    const errors = trackErrors(page);
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller), null, { timeout: 15000 });
+    await context.setOffline(true);
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
+    assert(await page.locator('#emptyState').isVisible(), '断网刷新后应仍能从缓存打开应用');
+    await page.waitForFunction(() => /就绪|失败/.test(document.querySelector('#engineBadgeText').textContent), null, { timeout: 30000 });
+    assert((await page.locator('#engineBadgeText').innerText()).includes('就绪'), '离线状态下 WASM 识别引擎应从缓存加载');
+    await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));
+    eq(await page.locator('#resultCard').getAttribute('data-state'), 'match');
+    eq(await page.locator('#resultCode').innerText(), '1003050268');
+    eq(errors.length, 0, '离线页面不应有 JS 错误：' + errors.join(' | '));
+    await context.setOffline(false);
+    await context.close();
+  });
+
+  // 4. 实时连扫：WASM 路径（真实 fake webcam 视频流）
+  if (fakeVideoReady) {
+    await check('实时连扫（WASM）：自动开启摄像头 → 识别 → 同一标签持续停留只记一次 → 移开再扫提示重复', async () => {
+      const liveBrowser = await chromium.launch({ executablePath: browserPath, headless: true, args: [
+        '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + y4m, '--autoplay-policy=no-user-gesture-required'
+      ] });
+      try {
+        const context = await liveBrowser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'zh-CN', permissions: ['camera'] });
+        const page = await context.newPage();
+        const errors = trackErrors(page);
+        await page.goto(base, { waitUntil: 'networkidle' });
+        await page.waitForFunction(() => document.querySelector('#engineBadgeText').textContent.includes('就绪'));
+        const t0 = Date.now();
+        await page.locator('#btnCamera').click();
+        await page.waitForFunction(() => !document.querySelector('#livePill').hidden, null, { timeout: 15000 });
+        await page.waitForFunction(() => (window.__assetApp.getState()?.scans?.['1003050268']?.count || 0) >= 1, null, { timeout: 15000 });
+        const firstMs = Date.now() - t0;
+        const firstPerf = await page.locator('#scanPerf').innerText();
+        assert(/WASM识别|系统识别/.test(await page.locator('#engineBadgeText').innerText()), '实时连扫应进入识别模式');
+        assert(firstPerf.includes('解码'), '应显示实时解码耗时：' + firstPerf);
+        await page.waitForTimeout(550);
+        eq(await page.evaluate(() => window.__assetApp.getState().scans['1003050268'].count), 1, '同一标签持续停留时不应重复计数');
+        await page.waitForFunction(() => (window.__assetApp.getState()?.scans?.['1003050268']?.count || 0) >= 2, null, { timeout: 12000 });
+        eq(await page.locator('#resultCard').getAttribute('data-state'), 'duplicate');
+        eq(await page.evaluate(() => window.__assetApp.getState().scans['1003050268'].count), 2, '记录模式重复扫描只累计次数');
+        eq(await page.evaluate(() => Object.keys(window.__assetApp.getState().scans).length), 1, '持续连扫不应新增重复编号');
+        await page.screenshot({ path: path.join(shotDir, 'desktop-live-camera.png') });
+        await page.locator('#btnCamera').click();
+        await page.waitForTimeout(250);
+        eq(await page.locator('#btnCameraText').innerText(), '开启摄像头连扫');
+        assert(await page.locator('#insecureTip').isHidden(), 'localhost 不应显示 HTTP 限制提示');
+        console.log(`    （首次识别 ${firstMs}ms；${firstPerf}）`);
+        eq(errors.length, 0, '实时连扫不应有 JS 错误：' + errors.join(' | '));
+      } finally { await liveBrowser.close(); }
+    });
+
+    // 5. 实时连扫：系统 BarcodeDetector 路径（用桩模拟 Android Chrome 的原生识别器）
+    await check('实时连扫（系统识别）：优先使用 BarcodeDetector，持续停留去重、移开后重复', async () => {
+      const liveBrowser = await chromium.launch({ executablePath: browserPath, headless: true, args: [
+        '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + y4m, '--autoplay-policy=no-user-gesture-required'
+      ] });
+      try {
+        const context = await liveBrowser.newContext({ viewport: { width: 1200, height: 900 }, locale: 'zh-CN', permissions: ['camera'] });
+        await context.addInitScript(() => {
+          class FakeBarcodeDetector {
+            static getSupportedFormats() { return Promise.resolve(['code_128', 'qr_code']); }
+            constructor(opts) { window.__fakeOpts = opts; window.__fakeCalls = 0; }
+            async detect() {
+              window.__fakeCalls++;
+              const c = window.__fakeCalls;
+              await new Promise(r => setTimeout(r, 8));
+              if (c <= 18 || (c >= 75 && c <= 95)) return [{ rawValue: '1003050268', format: 'code_128' }];
+              return [];
+            }
+          }
+          window.BarcodeDetector = FakeBarcodeDetector;
+        });
+        const page = await context.newPage();
+        const errors = trackErrors(page);
+        await page.goto(base, { waitUntil: 'networkidle' });
+        await page.locator('#btnCamera').click();
+        await page.waitForFunction(() => (window.__assetApp.getState()?.scans?.['1003050268']?.count || 0) >= 1, null, { timeout: 10000 });
+        assert((await page.locator('#engineBadgeText').innerText()).includes('系统识别'), '应优先使用系统识别');
+        assert((await page.locator('#scanPerf').innerText()).includes('系统识别'), '性能条应显示系统识别');
+        await page.waitForTimeout(220);
+        eq(await page.evaluate(() => window.__assetApp.getState().scans['1003050268'].count), 1, '持续停留去重');
+        await page.waitForFunction(() => (window.__assetApp.getState()?.scans?.['1003050268']?.count || 0) >= 2, null, { timeout: 10000 });
+        eq(await page.locator('#resultCard').getAttribute('data-state'), 'duplicate');
+        await page.locator('#btnCamera').click();
+        await page.waitForTimeout(150);
+        eq(errors.length, 0, '系统识别路径不应有 JS 错误：' + errors.join(' | '));
+      } finally { await liveBrowser.close(); }
+    });
+  } else {
+    console.log('  - 未找到 fake-camera Y4M，跳过实时连扫测试');
+  }
+} finally {
+  if (browser) await browser.close().catch(() => {});
+  server.kill();
+  await fsp.rm(y4m, { force: true }).catch(() => {});
+}
+
+if (failures.length) {
+  console.error(`\n端到端测试失败 ${failures.length} 项，通过 ${passed} 项。\n`);
+  process.exit(1);
+} else {
+  console.log(`\n浏览器端到端测试全部通过：${passed} 项\n`);
+  process.exit(0);
+}
