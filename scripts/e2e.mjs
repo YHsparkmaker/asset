@@ -185,6 +185,75 @@ try {
     await recBrowser.close();
   });
 
+  await check('导入预设：高二责任书 12.21 可选择全部区域或单个班级/办公室，载入后进入核对模式', async () => {
+    const presetBrowser = await chromium.launch({ executablePath: browserPath, headless: true });
+    const context = await presetBrowser.newContext({ viewport: { width: 1280, height: 950 }, locale: 'zh-CN' });
+    const page = await context.newPage();
+    const errors = trackErrors(page);
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await page.locator('#btnPreset').click();
+    await page.locator('#presetModal').waitFor({ state: 'visible' });
+    eq(await page.locator('#presetList .preset-card').count(), 1);
+    assert((await page.locator('#presetList .preset-card').innerText()).includes('高二责任书 12.21'), '应列出高二责任书预设');
+    const scopeCount = await page.locator('#presetScope option').count();
+    eq(scopeCount, 39, '范围下拉应为全部区域 + 38 个班级/办公室/仓库');
+    eq(await page.locator('#presetScope').inputValue(), '__all__');
+    const allHint = await page.locator('#presetHint').innerText();
+    assert(allHint.includes('38 个区域') && allHint.includes('2,980 条资产'), '全部区域提示应显示 38 个区域与 2,980 条资产：' + allHint);
+    assert((await page.locator('#presetPreviewMeta').innerText()).includes('2,980'), '预览应显示总数');
+    eq(await page.locator('#presetPreview tbody tr').count(), 5, '预览应显示前 5 条');
+    assert((await page.locator('#presetPreview').innerText()).includes('责任区域'), '预览应包含责任区域列');
+
+    await page.locator('#presetScope').selectOption('教学楼401-402高二1班');
+    await page.waitForTimeout(100);
+    const oneHint = await page.locator('#presetHint').innerText();
+    assert(oneHint.includes('132 条资产'), '单个区域应显示 132 条资产：' + oneHint);
+    assert((await page.locator('#presetPreviewMeta').innerText()).includes('132'), '单区域预览应显示 132 条');
+
+    await page.locator('#btnConfirmPreset').click();
+    await page.waitForTimeout(400);
+    assert(await page.locator('#presetModal').isHidden(), '确认后应关闭预设弹窗');
+    assert(await page.locator('#emptyState').isHidden(), '载入预设后应退出记录模式说明');
+    assert(await page.locator('#statsPanel').isVisible(), '载入预设后应显示核对统计');
+    eq(await page.locator('#statTotal').innerText(), '132');
+    const metaText = await page.locator('#ledgerMeta').innerText();
+    assert(metaText.includes('高二责任书 12.21') && metaText.includes('教学楼401-402高二1班'), '台账信息应包含预设与所选区域：' + metaText);
+    const ledgerInfo = await page.evaluate(() => {
+      const l = window.__assetApp.getState().ledger;
+      return { rows: l.rows.length, areaCol: l.mapping.location, headers: l.headers.slice(), firstCode: l.rows[0].code, firstArea: l.rows[0].cells[l.mapping.location], presetId: l.presetId };
+    });
+    eq(ledgerInfo.rows, 132);
+    eq(ledgerInfo.areaCol, 8);
+    eq(ledgerInfo.headers[8], '责任区域');
+    eq(ledgerInfo.firstCode, '101003120200101147');
+    eq(ledgerInfo.firstArea, '教学楼401-402高二1班');
+    eq(ledgerInfo.presetId, 'gaoer-responsibility-20261221');
+
+    // 顶部“导入台账” → 选择内置预设 → 全部区域
+    await page.locator('#btnImport').click();
+    await page.locator('#importSourceModal').waitFor({ state: 'visible' });
+    await page.locator('#btnImportPresetEntry').click();
+    await page.locator('#presetModal').waitFor({ state: 'visible' });
+    await page.locator('#presetScope').selectOption('__all__');
+    await page.waitForTimeout(100);
+    await page.locator('#btnConfirmPreset').click();
+    await page.waitForTimeout(500);
+    eq(await page.locator('#statTotal').innerText(), '2,980');
+    assert((await page.locator('#ledgerMeta').innerText()).includes('全部区域'));
+    const allInfo = await page.evaluate(() => {
+      const l = window.__assetApp.getState().ledger;
+      const areas = new Set(l.rows.map(r => r.cells[l.mapping.location]));
+      const probe = l.rows.find(r => r.code === '101003120104700189');
+      return { rows: l.rows.length, areaCount: areas.size, probeArea: probe ? probe.cells[l.mapping.location] : '' };
+    });
+    eq(allInfo.rows, 2980);
+    eq(allInfo.areaCount, 38);
+    eq(allInfo.probeArea, '教学楼403高二办公室1');
+    eq(errors.length, 0, '导入预设不应有 JS 错误：' + errors.join(' | '));
+    await context.close();
+    await presetBrowser.close();
+  });
+
   // 1. 桌面端主流程
   await check('桌面端：Excel 导入 → 两张标签照片识别 → 重复扫描 → 手工/撤销 → 导出 → 刷新持久化 → 替换与重置', async () => {
     browser = await chromium.launch({ executablePath: browserPath, headless: true });
@@ -381,6 +450,11 @@ try {
     const errors = trackErrors(page);
     await page.goto(pathToFileURL(path.join(root, '资产盘点助手.html')).href, { waitUntil: 'load' });
     assert(await page.locator('#emptyState').isVisible(), '离线文件应能正常渲染引导页');
+    assert(await page.evaluate(() => Array.isArray(window.ASSET_IMPORT_PRESETS) && window.ASSET_IMPORT_PRESETS.length === 1 && window.ASSET_IMPORT_PRESETS[0].sheets.length === 38), '离线单文件应内嵌导入预设');
+    await page.locator('#btnPreset').click();
+    await page.locator('#presetModal').waitFor({ state: 'visible' });
+    eq(await page.locator('#presetScope option').count(), 39, '离线单文件预设应可选择全部或 38 个区域');
+    await page.locator('#presetModal .modal-head [data-close="presetModal"]').click();
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(shotDir, 'mobile-empty.png'), fullPage: true });
     await page.waitForFunction(() => /就绪|失败/.test(document.querySelector('#engineBadgeText').textContent), null, { timeout: 30000 });
@@ -437,6 +511,7 @@ try {
     await context.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
     assert(await page.locator('#emptyState').isVisible(), '断网刷新后应仍能从缓存打开应用');
+    assert(await page.evaluate(() => !!(window.ASSET_IMPORT_PRESETS && window.ASSET_IMPORT_PRESETS[0] && window.ASSET_IMPORT_PRESETS[0].sheets.length === 38)), '断网状态下应能从缓存加载导入预设');
     await page.waitForFunction(() => /就绪|失败/.test(document.querySelector('#engineBadgeText').textContent), null, { timeout: 30000 });
     assert((await page.locator('#engineBadgeText').innerText()).includes('就绪'), '离线状态下 WASM 识别引擎应从缓存加载');
     await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));

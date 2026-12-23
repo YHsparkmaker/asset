@@ -30,6 +30,7 @@ for (const f of ['core.js', 'decoder.js', 'app.js', 'decoder-worker.js']) {
 console.log('2/4 生成 Service Worker 与版本缓存 …');
 const shellFiles = [
   'index.html', 'styles.css', 'app.js', 'core.js', 'decoder.js', 'decoder-worker.js',
+  'presets-data.js',
   'vendor/xlsx.full.min.js', 'vendor/zxing_reader.js', 'vendor/zxing_reader.wasm',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
@@ -47,6 +48,7 @@ const svgIcon = await read('public/icons/icon.svg');
 const xlsx = await read('public/vendor/xlsx.full.min.js');
 const coreJs = await read('public/core.js');
 const decoderJs = await read('public/decoder.js');
+const presetsJs = await read('public/presets-data.js');
 const appJs = await read('public/app.js');
 const workerVendor = await read('public/vendor/zxing_reader.js');
 const workerBody = await read('src/decoder-worker.js');
@@ -61,12 +63,13 @@ const bootScript = '<script>window.__ASSET_SINGLE_FILE__=true;window.__ZXING_WAS
 html = html.replace('  <script src="vendor/xlsx.full.min.js"></script>', () => '  ' + bootScript);
 html = html.replace('  <script src="core.js"></script>', () => '  <script>\n' + inlineScript(coreJs) + '\n  </script>');
 html = html.replace('  <script src="decoder.js"></script>', () => '  <script>\n' + inlineScript(decoderJs) + '\n  </script>');
+html = html.replace('  <script src="presets-data.js"></script>', () => '  <script>\n' + inlineScript(presetsJs) + '\n  </script>');
 html = html.replace('  <script src="app.js"></script>', () => '  <script>\n' + inlineScript(appJs) + '\n  </script>');
 const workerInline = '<script type="text/plain" id="inline-worker-src">\n' + inlineScript(workerVendor) + '\n' + inlineScript(workerBody) + '\n</script>\n';
 const bodyClose = html.lastIndexOf('</body>');
 if (bodyClose < 0) throw new Error('未找到 </body>，无法注入内联 Worker。');
 html = html.slice(0, bodyClose) + workerInline + html.slice(bodyClose);
-if (/\n  <script src="(vendor\/xlsx\.full\.min\.js|core\.js|decoder\.js|app\.js)"><\/script>/.test(html)) {
+if (/\n  <script src="(vendor\/xlsx\.full\.min\.js|core\.js|decoder\.js|presets-data\.js|app\.js)"><\/script>/.test(html)) {
   throw new Error('单文件内联脚本替换失败，请检查 index.html 中的 script 标签。');
 }
 await fs.mkdir(path.join(root, 'dist'), { recursive: true });

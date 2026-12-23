@@ -1,5 +1,5 @@
 /* 资产盘点助手 Service Worker：缓存应用外壳与识别引擎，支持离线打开。构建时注入版本号。 */
-const CACHE_NAME = 'asset-check-a4f08eedc15d';
+const CACHE_NAME = 'asset-check-9fc5bab69689';
 const APP_SHELL = [
   './',
   'index.html',
@@ -8,6 +8,7 @@ const APP_SHELL = [
   'core.js',
   'decoder.js',
   'decoder-worker.js',
+  'presets-data.js',
   'vendor/xlsx.full.min.js',
   'vendor/zxing_reader.js',
   'vendor/zxing_reader.wasm',

@@ -55,6 +55,7 @@
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
           导入台账 · 切换核对模式
         </button>
+        <button type="button" id="btnPreset" class="btn btn-ghost">导入预设</button>
         <button type="button" id="btnTemplate" class="btn btn-ghost">下载导入模板</button>
         <button type="button" id="btnHelpHero" class="btn btn-ghost">使用说明</button>
       </div>
@@ -228,7 +229,7 @@
   </main>
 
   <footer class="footer">
-    <span>资产盘点助手 v1.1.0</span>
+    <span>资产盘点助手 v1.2.0</span>
     <span class="dot">·</span>
     <button type="button" id="btnHelpFooter" class="link-btn">使用说明</button>
     <span class="dot">·</span>
@@ -239,6 +240,54 @@
   <input type="file" id="ledgerFile" accept=".xlsx,.xls,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden>
   <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
   <input type="file" id="galleryInput" accept="image/*" hidden>
+
+  <!-- 导入来源：本地文件 / 内置预设 -->
+  <div class="modal-layer" id="importSourceModal" hidden role="dialog" aria-modal="true" aria-labelledby="importSourceTitle">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <div><h3 id="importSourceTitle">导入台账</h3><p>选择本地文件，或直接使用内置导入预设</p></div>
+        <button type="button" class="modal-close" data-close="importSourceModal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <button type="button" class="export-option is-primary" id="btnImportLocal">
+          <span class="export-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h8l4 4v14H6V3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5M9 12h6M9 16h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="export-copy"><strong>选择本地文件 <em>Excel / CSV</em></strong><small>支持 .xlsx / .xls / .csv，自动识别表头、编号列并预览</small></span>
+          <svg class="export-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v12m0 0 4.5-4.5M12 16l-4.5-4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="export-option" id="btnImportPresetEntry">
+          <span class="export-icon export-icon-amber"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="4" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="11" width="16" height="4" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="17" width="10" height="3" rx="1.2" stroke="currentColor" stroke-width="1.8"/></svg></span>
+          <span class="export-copy"><strong>从导入预设选择</strong><small id="importPresetEntryHint">高二责任书 12.21 · 可选择全部区域或单个班级 / 办公室</small></span>
+          <svg class="export-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <p class="export-note">导入台账后切换为核对模式。若当前为记录模式且已有记录，会先提示并建议导出留档。</p>
+      </div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close="importSourceModal">取消</button></div>
+    </div>
+  </div>
+
+  <!-- 导入预设：选择预设与范围 -->
+  <div class="modal-layer" id="presetModal" hidden role="dialog" aria-modal="true" aria-labelledby="presetModalTitle">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <div><h3 id="presetModalTitle">导入预设</h3><p>选择预设与导入范围，确认后切换为核对模式</p></div>
+        <button type="button" class="modal-close" data-close="presetModal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="preset-list" id="presetList"></div>
+        <div class="preset-form">
+          <label class="field field-strong" for="presetScope"><span>导入范围 <i>可选择</i></span><select id="presetScope"></select></label>
+        </div>
+        <div class="import-hint" id="presetHint"></div>
+        <div class="preview-head"><strong>数据预览</strong><span id="presetPreviewMeta"></span></div>
+        <div class="preview-wrap" id="presetPreview"></div>
+        <div class="import-note" id="presetNote"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close="presetModal">取消</button>
+        <button type="button" id="btnConfirmPreset" class="btn btn-primary">载入预设并开始核对</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 导入预览 -->
   <div class="modal-layer" id="importModal" hidden role="dialog" aria-modal="true" aria-labelledby="importTitle">
@@ -341,7 +390,7 @@
         <button type="button" class="modal-close" data-close="helpModal" aria-label="关闭">×</button>
       </div>
       <div class="modal-body help-body">
-        <div class="help-step"><span>1</span><div><strong>直接记录，或导入台账核对</strong><p>未导入台账时默认是<b>记录模式</b>：扫码、拍照或手动输入的编号直接记入记录清单，同一编号重复扫描只累计次数，可随时导出 Excel / CSV。点击“导入台账”选择 .xlsx / .xls / .csv 后切换为核对模式：工具会自动找表头、识别“资产编号”等列，也可在预览里手动调整列；编号为空的行会自动忽略。</p></div></div>
+        <div class="help-step"><span>1</span><div><strong>直接记录，或导入台账核对</strong><p>未导入台账时默认是<b>记录模式</b>：扫码、拍照或手动输入的编号直接记入记录清单，同一编号重复扫描只累计次数，可随时导出 Excel / CSV。点击“导入台账”可选择本地 .xlsx / .xls / .csv，或从<b>内置导入预设</b>载入（如“高二责任书 12.21”，可选择全部 38 个区域或单个班级/办公室）；导入后切换为核对模式，工具会自动匹配编号、名称、型号、使用人与责任区域。</p></div></div>
         <div class="help-step"><span>2</span><div><strong>扫码核对</strong><p><b>实时连扫：</b>需要 HTTPS 或电脑本机 localhost 访问，开启后把条码放进取景框，同一张标签一直停留只记一次，移开再扫会提示“重复扫描”。<br><b>拍照识别：</b>局域网 HTTP 也能用，点“拍照识别”直接调用系统相机；照片可以略倾斜，工具会自动裁剪放大并做小角度纠偏。<br><b>手动输入：</b>支持一次粘贴多行编号。</p></div></div>
         <div class="help-step"><span>3</span><div><strong>导出结果</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
         <div class="help-tip"><strong>让识别更快更准</strong><ul><li>让条码占画面宽度约一半，手机与标签尽量平行，对焦清晰后再拍。</li><li>避免反光和手指遮挡；光线不足时可用实时连扫右上角的补光灯。</li><li>优先用“拍照识别”或部署到 HTTPS 后使用实时连扫；识别引擎全部内置于本工具，不依赖外网。</li></ul></div>
@@ -369,6 +418,7 @@
   <script src="vendor/xlsx.full.min.js"></script>
   <script src="core.js"></script>
   <script src="decoder.js"></script>
+  <script src="presets-data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

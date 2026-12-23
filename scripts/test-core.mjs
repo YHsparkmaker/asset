@@ -209,6 +209,47 @@ test('异常 CSV 对以 = + - @ 开头的内容加前缀，避免 Excel 公式�
   assert(csv.includes("'=1+1"), 'CSV 应以单引号前缀阻止公式执行');
 });
 
+test('导入预设：全部区域/单个区域可切换，责任区域与使用人列映射正确', () => {
+  const preset = {
+    id: 'p1', title: '测试责任书', sourceName: 'test.xls',
+    headers: ['序号', '资产编码', '资产名称', '规格型号', '数量', '使用人', '资产状况', '备注'],
+    sheets: [
+      { name: '401教室', rows: [
+        ['1', '00120', '课桌', '木质', '1', '张老师', '', ''],
+        ['2', 'ABC-1', '讲台', '钢制', '1', '张老师', '', ''],
+        ['3', '', '空编号行', '', '', '', '', '']
+      ] },
+      { name: '403办公室', rows: [
+        ['1', '1003050268', '电脑', 'X1', '1', '李老师', '', '']
+      ] }
+    ]
+  };
+  const all = Core.buildPresetLedger(preset, '__all__');
+  eq(all.headers.length, 9);
+  eq(all.headers[8], '责任区域');
+  eq(all.rows.length, 3);
+  eq(all.rows[0].code, '00120');
+  eq(all.rows[0].cells[8], '401教室');
+  eq(all.rows[2].cells[8], '403办公室');
+  eq(all.skippedRows, 1);
+  eq(all.mapping.code, 1); eq(all.mapping.name, 2); eq(all.mapping.model, 3);
+  eq(all.mapping.department, 5); eq(all.mapping.location, 8);
+  const one = Core.buildPresetLedger(preset, '403办公室');
+  eq(one.rows.length, 1);
+  eq(one.rows[0].cells[5], '李老师');
+  eq(one.rows[0].cells[8], '403办公室');
+  eq(one.sheetName, '403办公室');
+  assert(one.fileName.includes('测试责任书'));
+  const s = Core.createState(all);
+  const r = Core.recordScan(s, '1003050268', { now: 1 });
+  eq(r.result.kind, 'match');
+  const d = Core.buildExportData(s, 1000);
+  assert(d.ledgerHeaders.includes('责任区域') && d.ledgerHeaders.includes('使用人'));
+  let threw = false;
+  try { Core.buildPresetLedger(preset, '不存在的区域'); } catch (e) { threw = true; }
+  eq(threw, true, '不存在的范围应报错');
+});
+
 test('记录模式：未导入台账直接记录编号，重复只累计次数，不产生异常', () => {
   const s = Core.createState(null);
   eq(Core.isRecordMode(s), true);

@@ -8,6 +8,7 @@ const APP_SHELL = [
   'core.js',
   'decoder.js',
   'decoder-worker.js',
+  'presets-data.js',
   'vendor/xlsx.full.min.js',
   'vendor/zxing_reader.js',
   'vendor/zxing_reader.wasm',

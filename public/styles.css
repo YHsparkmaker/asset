@@ -436,6 +436,24 @@ a { color: var(--primary); }
 .record-banner-meta { margin-top: 8px; font-family: var(--mono); font-size: 11.5px; font-weight: 650; color: var(--primary-strong); }
 .record-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
 
+/* 导入预设选择 */
+.preset-list { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 12px; }
+.preset-card {
+  width: 100%; display: flex; align-items: flex-start; gap: 11px; text-align: left; padding: 12px;
+  border: 1px solid var(--line); border-radius: 14px; background: #fff; cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.preset-card:hover { border-color: #8fc2b1; background: #f9fdfb; }
+.preset-card.is-active { border-color: #9dcaba; background: linear-gradient(135deg, #f1faf6, #fff); box-shadow: 0 4px 14px rgba(14,122,95,.08); }
+.preset-radio { width: 18px; height: 18px; flex: none; margin-top: 2px; border-radius: 50%; border: 1.6px solid #b7c9c0; background: #fff; }
+.preset-card.is-active .preset-radio { border-color: var(--primary); box-shadow: inset 0 0 0 4px #fff; background: var(--primary); }
+.preset-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.preset-copy strong { font-size: 14px; font-weight: 760; color: var(--ink); }
+.preset-copy span { font-size: 12px; color: var(--ink-2); line-height: 1.6; }
+.preset-copy small { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+.preset-form { margin: 2px 0 0; }
+.preset-form .field { max-width: 100%; }
+
 /* 弹窗 */
 .modal-layer {
   position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px;

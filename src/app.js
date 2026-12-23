@@ -47,6 +47,7 @@
   var saveChain = Promise.resolve();
   var lastRenderedResultKey = '';
   var ledgerHeadHtml = '';
+  var activePresetId = '';
 
   /* ================= 本地存储 ================= */
   function openDB() {
@@ -1232,6 +1233,142 @@
     if (opts.toastText) toast(opts.toastText);
   }
 
+  /* ================= 导入来源与内置预设 ================= */
+  function getPresets() {
+    return Array.isArray(window.ASSET_IMPORT_PRESETS) ? window.ASSET_IMPORT_PRESETS : [];
+  }
+  function findPreset(id) {
+    var list = getPresets();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function getActivePreset() {
+    return findPreset(activePresetId) || getPresets()[0] || null;
+  }
+  function presetSheetStats(preset) {
+    var sheetCount = 0, rowCount = 0;
+    (preset.sheets || []).forEach(function (s) { sheetCount++; rowCount += (s.rows || []).length; });
+    return { sheets: sheetCount, rows: rowCount };
+  }
+  function hasAnyProgress() {
+    return !!(state && ((Object.keys(state.scans || {}).length + Object.keys(state.unknown || {}).length) > 0));
+  }
+  function openImportSourceModal() {
+    var list = getPresets();
+    $('btnImportPresetEntry').hidden = list.length === 0;
+    if (list.length) {
+      var p = list[0], st = presetSheetStats(p);
+      setText('importPresetEntryHint', p.title + ' · ' + formatCount(st.sheets) + ' 个区域 · ' + formatCount(st.rows) + ' 条资产，可选择全部或单个区域');
+    }
+    openModal('importSourceModal');
+  }
+  function renderPresetList(activePreset) {
+    var list = getPresets();
+    var html = '';
+    list.forEach(function (p) {
+      var st = presetSheetStats(p);
+      var active = p.id === activePreset.id;
+      html += '<button type="button" class="preset-card' + (active ? ' is-active' : '') + '" data-preset-id="' + esc(p.id) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
+        '<span class="preset-radio" aria-hidden="true"></span>' +
+        '<span class="preset-copy"><strong>' + esc(p.title) + '</strong><span>' + esc(p.description || '') + '</span><small>' + esc(p.sourceName || '') + ' · ' + formatCount(st.sheets) + ' 个区域 · ' + formatCount(st.rows) + ' 条资产</small></span>' +
+        '</button>';
+    });
+    $('presetList').innerHTML = html;
+  }
+  function updatePresetPreview() {
+    var preset = getActivePreset();
+    if (!preset) return;
+    var scope = $('presetScope').value || '__all__';
+    var isAll = scope === '__all__';
+    var ledger;
+    try { ledger = Core.buildPresetLedger(preset, scope); }
+    catch (err) {
+      $('btnConfirmPreset').disabled = true;
+      $('presetHint').className = 'import-hint is-error';
+      $('presetHint').textContent = (err && err.message) || '无法读取这个预设范围';
+      return;
+    }
+    $('btnConfirmPreset').disabled = false;
+    $('presetHint').className = 'import-hint';
+    $('presetHint').textContent = '将导入' + (isAll ? '全部 ' + formatCount(preset.sheets.length) + ' 个区域' : '「' + scope + '」') +
+      '，共 ' + formatCount(ledger.rows.length) + ' 条资产；自动识别：编号列「资产编码」、名称列「资产名称」、型号列「规格型号」、使用人列「使用人」、地点列「责任区域」。';
+    var headers = ['资产编码', '资产名称', '规格型号', '使用人', '责任区域'];
+    var cols = [1, 2, 3, 5, 8];
+    var th = '<tr>' + headers.map(function (h) {
+      return '<th class="' + (h === '资产编码' ? 'col-code' : '') + '">' + h + '</th>';
+    }).join('') + '</tr>';
+    var previewRows = ledger.rows.slice(0, 5);
+    var tb = previewRows.map(function (row) {
+      return '<tr>' + cols.map(function (ci) {
+        var val = row.cells[ci] || '';
+        return '<td class="' + (ci === 1 ? 'col-code' : '') + '" title="' + esc(val) + '">' + esc(val) + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    $('presetPreview').innerHTML = previewRows.length
+      ? ('<table><thead>' + th + '</thead><tbody>' + tb + '</tbody></table>')
+      : '<div class="preview-empty">该范围没有可导入的数据</div>';
+    $('presetPreviewMeta').textContent = '前 ' + previewRows.length + ' 条 / 共 ' + formatCount(ledger.rows.length) + ' 条';
+    var hasProgress = hasAnyProgress();
+    var recordMode = Core.isRecordMode(state);
+    var note = $('presetNote');
+    note.className = 'import-note' + (hasProgress ? ' is-warn' : '');
+    note.textContent = hasProgress
+      ? (recordMode
+        ? '当前是记录模式的扫码记录。载入预设后会切换为核对模式，并清空现有扫码记录；如需保留请先导出。'
+        : '当前已有核对记录。载入预设会替换当前台账，并清空现有核对记录和异常清单；如需保留请先导出结果。')
+      : (recordMode
+        ? '载入后将从记录模式切换为核对模式，之后扫码会与预设台账编号匹配。预设数据只在本机浏览器中处理，不会上传。'
+        : '载入后可在上方切换全部区域或单个班级/办公室。预设数据只在本机浏览器中处理，不会上传。');
+  }
+  function renderPresetModal() {
+    var preset = getActivePreset();
+    if (!preset) return;
+    renderPresetList(preset);
+    var sel = $('presetScope');
+    var prev = sel.value;
+    var total = presetSheetStats(preset);
+    sel.replaceChildren();
+    sel.appendChild(new Option('全部区域（' + formatCount(total.sheets) + ' 个 · ' + formatCount(total.rows) + ' 条资产）', '__all__'));
+    (preset.sheets || []).forEach(function (s) {
+      sel.appendChild(new Option(s.name + '（' + formatCount((s.rows || []).length) + ' 条资产）', s.name));
+    });
+    var stillValid = false;
+    for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === prev) { stillValid = true; break; }
+    sel.value = stillValid ? prev : '__all__';
+    updatePresetPreview();
+  }
+  function openPresetModal(presetId) {
+    var list = getPresets();
+    if (!list.length) { toast('当前没有可用的导入预设'); return; }
+    activePresetId = presetId && findPreset(presetId) ? presetId : list[0].id;
+    $('presetScope').value = '';
+    renderPresetModal();
+    openModal('presetModal');
+  }
+  async function confirmPresetLoad() {
+    var preset = getActivePreset();
+    if (!preset) return;
+    var scope = $('presetScope').value || '__all__';
+    var ledger;
+    try { ledger = Core.buildPresetLedger(preset, scope); }
+    catch (err) { toast((err && err.message) || '无法载入预设'); return; }
+    var hasProgress = hasAnyProgress();
+    var recordMode = Core.isRecordMode(state);
+    closeModal('presetModal');
+    if (hasProgress) {
+      var recStats = recordMode ? Core.getRecordStats(state) : null;
+      var ok = await showConfirm({
+        title: recordMode ? '导入预设并切换核对模式？' : '替换当前台账？',
+        message: recordMode
+          ? '记录模式下已有 ' + formatCount(recStats.records) + ' 个编号、共 ' + formatCount(recStats.scanTotal) + ' 次扫码记录。载入“' + preset.title + '”会切换为核对模式，并清空记录模式下的扫码记录。建议先导出当前记录留档。'
+          : '当前已有 ' + Core.getStats(state).matchedRows + ' 条已核对记录。载入“' + preset.title + '”会替换台账，并清空现有核对记录与异常清单。建议先导出结果留档。',
+        confirmText: recordMode ? '载入并切换' : '替换并导入', danger: true
+      });
+      if (!ok) return;
+    }
+    applyLedger(ledger, { toastText: '已载入预设：' + preset.title + ' · ' + formatCount(ledger.rows.length) + ' 条资产' });
+  }
+
   /* ================= 模板、重置 ================= */
   function downloadTemplate() {
     try {
@@ -1436,8 +1573,26 @@
   function bindEvents() {
     bindModalEvents();
 
-    $('btnImport').addEventListener('click', function () { $('ledgerFile').click(); });
-    $('btnEmptyImport').addEventListener('click', function (e) { e.stopPropagation(); $('ledgerFile').click(); });
+    $('btnImport').addEventListener('click', openImportSourceModal);
+    $('btnEmptyImport').addEventListener('click', openImportSourceModal);
+    $('btnPreset').addEventListener('click', function () { openPresetModal(); });
+    $('btnImportLocal').addEventListener('click', function () {
+      closeModal('importSourceModal');
+      $('ledgerFile').click();
+    });
+    $('btnImportPresetEntry').addEventListener('click', function () {
+      closeModal('importSourceModal');
+      openPresetModal();
+    });
+    $('presetList').addEventListener('click', function (e) {
+      var card = e.target.closest('[data-preset-id]');
+      if (!card) return;
+      activePresetId = card.getAttribute('data-preset-id');
+      $('presetScope').value = '';
+      renderPresetModal();
+    });
+    $('presetScope').addEventListener('change', updatePresetPreview);
+    $('btnConfirmPreset').addEventListener('click', confirmPresetLoad);
     $('ledgerFile').addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0];
       try { e.target.value = ''; } catch (e2) {}

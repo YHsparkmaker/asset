@@ -5,7 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var APP_VERSION = '1.1.0';
+  var APP_VERSION = '1.2.0';
   var UNDO_LIMIT = 20;
   var indexCache = new WeakMap();
 
@@ -303,6 +303,50 @@
 
   function isRecordMode(state) {
     return !(state && state.ledger);
+  }
+
+  function buildPresetLedger(preset, scope) {
+    if (!preset || !Array.isArray(preset.sheets) || !preset.sheets.length) throw new Error('预设内容为空');
+    var all = !scope || scope === '__all__';
+    var selected = preset.sheets.filter(function (s) { return all || s.name === scope; });
+    if (!selected.length) throw new Error('没有找到所选的预设区域');
+    var baseHeaders = Array.isArray(preset.headers) ? preset.headers.slice()
+      : ['序号', '资产编码', '资产名称', '规格型号', '数量', '使用人', '资产状况', '备注'];
+    var headers = baseHeaders.concat(['责任区域']);
+    var areaIndex = headers.length - 1;
+    var codeCol = baseHeaders.indexOf('资产编码');
+    if (codeCol < 0) codeCol = 1;
+    var rows = [];
+    var skipped = 0;
+    selected.forEach(function (sheet) {
+      (sheet.rows || []).forEach(function (cells) {
+        var code = normalizeCode(cells && cells[codeCol]);
+        if (!code) { skipped++; return; }
+        var outCells = [];
+        for (var i = 0; i < baseHeaders.length; i++) outCells.push(toCellString(cells && cells[i]));
+        outCells.push(sheet.name);
+        rows.push({ rowNo: rows.length + 1, code: code, cells: outCells });
+      });
+    });
+    if (!rows.length) throw new Error('预设所选区域没有可导入的资产编号');
+    var nameCol = baseHeaders.indexOf('资产名称');
+    var modelCol = baseHeaders.indexOf('规格型号');
+    var userCol = baseHeaders.indexOf('使用人');
+    return {
+      id: makeLedgerId(),
+      fileName: (preset.title || preset.sourceName || '导入预设') + (all ? '（全部区域）' : ' · ' + scope),
+      sheetName: all ? '全部区域（' + selected.length + ' 个工作表）' : scope,
+      importedAt: new Date().toISOString(),
+      headers: headers,
+      rows: rows,
+      mapping: {
+        code: codeCol, name: nameCol, model: modelCol,
+        department: userCol, location: areaIndex
+      },
+      skippedRows: skipped,
+      isDemo: false,
+      presetId: preset.id || ''
+    };
   }
 
   function getIndex(state) {
@@ -792,6 +836,7 @@
     chooseColumn: chooseColumn,
     autoMapColumns: autoMapColumns,
     buildLedger: buildLedger,
+    buildPresetLedger: buildPresetLedger,
     createState: createState,
     isRecordMode: isRecordMode,
     getIndex: getIndex,
