@@ -1537,12 +1537,17 @@
     if (!state || !state.ledger) { btn.hidden = true; return; }
     btn.hidden = false;
     var s = Core.getStats(state);
-    var ok = s.total > 0 && s.unmatchedRows === 0;
-    btn.disabled = !ok;
-    btn.title = ok ? '' : '全部核对完成后才能签发（还剩 ' + formatCount(s.unmatchedRows) + ' 条未核对）';
-    setText('exportSignHint', ok
-      ? '全部已核对 · 在线签发数字签名 PDF（含扫码 / 手动输入 / 异常统计）'
-      : '全部核对完成后可签发（还剩 ' + formatCount(s.unmatchedRows) + ' 条未核对）');
+    if (!s.total) {
+      btn.disabled = true;
+      btn.title = '台账为空，无法签发';
+      setText('exportSignHint', '台账为空，无法签发');
+      return;
+    }
+    btn.disabled = false;
+    btn.title = '';
+    setText('exportSignHint', s.unmatchedRows > 0
+      ? '未完成核对也可签发 · ' + formatCount(s.unmatchedRows) + ' 条未核对（未登记）将按异常情况列示'
+      : '全部已核对 · 在线签发数字签名 PDF（含扫码 / 手动输入 / 异常统计）');
   }
   function exportXlsx() {
     if (!state) return;
@@ -1610,10 +1615,9 @@
     return out;
   }
   function getSignEligibility() {
-    if (!state || !state.ledger) return { ok: false, reason: '仅核对模式且全部资产核对完成后可在线签发' };
+    if (!state || !state.ledger) return { ok: false, reason: '仅核对模式（已导入台账）可在线签发' };
     var s = Core.getStats(state);
     if (!s.total) return { ok: false, reason: '台账为空，无法签发' };
-    if (s.unmatchedRows > 0) return { ok: false, reason: '还有 ' + formatCount(s.unmatchedRows) + ' 条资产未核对，全部核对完成后才能签发' };
     return { ok: true };
   }
   async function refreshSigningService() {
@@ -1642,14 +1646,16 @@
   }
   function openSignModal() {
     var elig = getSignEligibility();
-    if (!elig.ok) { toast(elig.reason || '全部核对完成后才能签发'); return; }
+    if (!elig.ok) { toast(elig.reason || '暂不能签发'); return; }
     closeModal('exportModal');
     var a = Core.getAuditStats(state);
+    var hasUnchecked = a.unmatchedRows > 0;
+    var hasAnomaly = a.anomalyCount > 0;
     $('signSummary').innerHTML =
-      '<div class="sign-stat is-ok"><span>已核对 / 台账总数</span><strong>' + formatCount(a.matchedRows) + ' / ' + formatCount(a.total) + '</strong><small>全部核对完成 · 未核对 0 条</small></div>' +
+      '<div class="sign-stat' + (hasUnchecked ? '' : ' is-ok') + '"><span>已核对 / 台账总数</span><strong>' + formatCount(a.matchedRows) + ' / ' + formatCount(a.total) + '</strong><small>' + (hasUnchecked ? '未核对 ' + formatCount(a.unmatchedRows) + ' 条（按异常情况列示）' : '全部核对完成 · 未核对 0 条') + '</small></div>' +
       '<div class="sign-stat"><span>手动输入核对</span><strong>' + formatCount(a.manualCodes) + ' 个编号</strong><small>' + formatCount(a.manualEvents) + ' 次输入 · 手工标记 ' + formatCount(a.toggleCodes) + ' 个</small></div>' +
       '<div class="sign-stat"><span>扫码 / 拍照核对</span><strong>' + formatCount(a.scanCodes) + ' 个编号</strong><small>' + formatCount(a.scanEvents) + ' 次识别（连扫 ' + formatCount(a.cameraEvents) + ' · 拍照 ' + formatCount(a.photoEvents) + '）</small></div>' +
-      '<div class="sign-stat' + (a.unknownCodes > 0 ? ' is-warn' : '') + '"><span>异常条码</span><strong>' + formatCount(a.unknownCodes) + ' 种</strong><small>共扫到 ' + formatCount(a.unknownScans) + ' 次（不计入已核对）</small></div>';
+      '<div class="sign-stat' + (hasAnomaly ? ' is-warn' : '') + '"><span>异常情况</span><strong>' + formatCount(a.anomalyCount) + ' 项</strong><small>未核对 ' + formatCount(a.unmatchedRows) + ' 条 · 未登记条码 ' + formatCount(a.unknownCodes) + ' 种' + (a.unknownCodes > 0 ? '（扫 ' + formatCount(a.unknownScans) + ' 次）' : '') + '</small></div>';
     $('signOperator').value = prefs.signOperator || '';
     $('signNote').textContent = '';
     $('signNote').className = 'import-note';
@@ -1751,22 +1757,56 @@
       '<p>已用文件内嵌证书公钥验证 PKCS#7 签名，并通过 SHA-256 摘要校验（覆盖签名域以外的全部字节）。</p></div></div>';
     if (s) {
       var src = s.sources || {};
+      var an = s.anomalies || {};
+      var resResult = s.result || {};
+      var resLedger = s.ledger || {};
+      var unl = Math.max(0, Number(resResult.unmatchedRows) || 0);
+      var uncheckedCount = typeof an.uncheckedCount === 'number' ? an.uncheckedCount : unl;
+      var unknownCodes = Number(an.codeCount) || 0;
+      var anomalyTotal = typeof an.totalCount === 'number' ? an.totalCount : (uncheckedCount + unknownCodes);
       html += '<div class="verify-summary">' +
-        '<span>已核对<b>' + formatCount(s.result && s.result.matchedRows) + ' / ' + formatCount(s.ledger && s.ledger.total) + '</b></span>' +
+        '<span>已核对<b>' + formatCount(resResult.matchedRows) + ' / ' + formatCount(resLedger.total) + '</b></span>' +
+        (uncheckedCount > 0 ? '<span>未核对<b>' + formatCount(uncheckedCount) + ' 条</b></span>' : '') +
+        '<span>异常情况<b>' + formatCount(anomalyTotal) + ' 项</b></span>' +
         '<span>扫码识别<b>' + formatCount(src.scanCodes) + ' 个 · ' + formatCount(src.scanEvents) + ' 次</b></span>' +
         '<span>手动输入<b>' + formatCount(src.manualCodes) + ' 个 · ' + formatCount(src.manualEvents) + ' 次</b></span>' +
         '<span>手工标记<b>' + formatCount(src.toggleCodes) + ' 个</b></span>' +
-        '<span>异常条码<b>' + formatCount(s.anomalies && s.anomalies.codeCount) + ' 种 · ' + formatCount(s.anomalies && s.anomalies.scanCount) + ' 次</b></span>' +
+        '<span>未登记条码<b>' + formatCount(unknownCodes) + ' 种 · ' + formatCount(an.scanCount) + ' 次</b></span>' +
         '</div>';
+    }
+    var verifyGridHtml = '';
+    if (s) {
+      var src2 = s.sources || {};
+      var an2 = s.anomalies || {};
+      var rr = s.result || {};
+      var lg = s.ledger || {};
+      var unl2 = Math.max(0, Number(rr.unmatchedRows) || 0);
+      var uc2 = typeof an2.uncheckedCount === 'number' ? an2.uncheckedCount : unl2;
+      var uk2 = Number(an2.codeCount) || 0;
+      var at2 = typeof an2.totalCount === 'number' ? an2.totalCount : (uc2 + uk2);
+      var resultLine = '已核对 ' + formatCount(rr.matchedRows) + ' 条 / 共 ' + formatCount(lg.total) + ' 条 · ' +
+        (unl2 > 0 ? '未核对 ' + formatCount(unl2) + ' 条（按异常情况列示）' : '未核对 0 条（全部核对完成）');
+      var uncheckedLine = '';
+      if (uc2 > 0) {
+        var uList = Array.isArray(an2.uncheckedList) ? an2.uncheckedList : [];
+        var sampleCodes = uList.slice(0, 8).map(function (x) { return x && x.code ? x.code : ''; }).filter(Boolean).join('、');
+        uncheckedLine = formatCount(uc2) + ' 条' +
+          (sampleCodes ? ('（前 ' + Math.min(8, uList.length) + ' 条：' + sampleCodes + (uList.length < uc2 || an2.uncheckedTruncated ? ' 等' : '') + '）') : '') +
+          '；完整清单见 PDF 附录';
+      }
+      verifyGridHtml +=
+        verifyItem('核对结果', resultLine, { full: true }) +
+        verifyItem('核对方式明细', '扫码识别（连扫 ' + formatCount(src2.cameraEvents) + ' 次 / 拍照 ' + formatCount(src2.photoEvents) + ' 次） ' + formatCount(src2.scanCodes) + ' 个编号；手动输入 ' + formatCount(src2.manualCodes) + ' 个编号 / ' + formatCount(src2.manualEvents) + ' 次；手工标记 ' + formatCount(src2.toggleCodes) + ' 个编号' + ((src2.legacyEvents || 0) > 0 ? '；旧版未区分来源 ' + formatCount(src2.legacyEvents) + ' 次' : ''), { full: true }) +
+        verifyItem('异常情况', '共 ' + formatCount(at2) + ' 项：未核对（未登记）资产 ' + formatCount(uc2) + ' 条 + 未登记条码 ' + formatCount(uk2) + ' 种' + (uc2 === 0 && uk2 === 0 ? '（无异常情况）' : ''), { full: true }) +
+        (uc2 > 0 ? verifyItem('未核对（未登记）资产', uncheckedLine, { full: true }) : '') +
+        verifyItem('未登记条码', formatCount(uk2) + ' 种 · 共扫到 ' + formatCount(an2.scanCount) + ' 次；重复识别 ' + formatCount(s.duplicateEvents || 0) + ' 次', { full: true });
     }
     html += '<div class="verify-grid">' +
       verifyItem('签发主体', subjectText) +
       verifyItem('签发时间', timeVal) +
       verifyItem('文档编号', (s && s.docId) || '—') +
       verifyItem('台账', s ? (s.ledger.fileName + (s.ledger.sheetName ? ' · ' + s.ledger.sheetName : '')) : '—') +
-      verifyItem('核对结果', s ? ('已核对 ' + formatCount(s.result.matchedRows) + ' 条 / 共 ' + formatCount(s.ledger.total) + ' 条 · 未核对 ' + formatCount(s.result.unmatchedRows) + ' 条') : '—', { full: true }) +
-      verifyItem('核对方式明细', s ? ('扫码识别（连扫 ' + formatCount(s.sources.cameraEvents) + ' 次 / 拍照 ' + formatCount(s.sources.photoEvents) + ' 次） ' + formatCount(s.sources.scanCodes) + ' 个编号；手动输入 ' + formatCount(s.sources.manualCodes) + ' 个编号 / ' + formatCount(s.sources.manualEvents) + ' 次；手工标记 ' + formatCount(s.sources.toggleCodes) + ' 个编号' + ((s.sources.legacyEvents || 0) > 0 ? '；旧版未区分来源 ' + formatCount(s.sources.legacyEvents) + ' 次' : '')) : '—', { full: true }) +
-      verifyItem('异常条码', s ? (formatCount(s.anomalies.codeCount) + ' 种 · 共扫到 ' + formatCount(s.anomalies.scanCount) + ' 次；重复识别 ' + formatCount(s.duplicateEvents || 0) + ' 次') : '—', { full: true }) +
+      verifyGridHtml +
       verifyItem('经办人', (s && s.operator) || '—') +
       verifyItem('签名算法', res.signatureAlgorithm || '—') +
       verifyItem('证书 SHA-256 指纹', res.certFingerprintGrouped || AssetPdfSign.groupFingerprint(res.certFingerprint), { full: true, mono: true }) +

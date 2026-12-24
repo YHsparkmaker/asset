@@ -201,7 +201,6 @@
     drawStar(ctx, W / 2, 322, 4, 9, 3.5);
     ctx.save(); ctx.fillStyle = C.gold; drawStar(ctx, W / 2, 322, 4, 8, 3.2); ctx.restore();
     text(ctx, '电子签发 · 防篡改 · 可在线验签', W / 2, 366, { size: 23, weight: 600, color: C.primary, align: 'center' });
-    text(ctx, '兹证明本证明所载台账的固定资产已完成全部核对，核对结果与来源统计如下：', W / 2, 414, { size: 22, weight: 500, color: C.ink2, align: 'center' });
 
     // 基本信息卡
     var bx = 96, by = 444, bw = W - 192, bh = 196;
@@ -211,6 +210,16 @@
     var rowsY = [by + 42, by + 88, by + 134, by + 178];
     var ledger = payload.ledger || {};
     var result = payload.result || {};
+    var anoms = payload.anomalies || {};
+    var uncheckedCount = typeof anoms.uncheckedCount === 'number' ? anoms.uncheckedCount : (result.unmatchedRows || 0);
+    var unknownCodeCount = anoms.codeCount || 0;
+    var anomalyTotal = typeof anoms.totalCount === 'number' ? anoms.totalCount : (uncheckedCount + unknownCodeCount);
+    var partial = uncheckedCount > 0;
+    var pctText = result.completionPct != null ? result.completionPct : 100;
+    text(ctx, partial
+      ? '兹证明本证明所载台账的固定资产核对情况如下（未核对完成的资产按异常情况列示）：'
+      : '兹证明本证明所载台账的固定资产已完成全部核对，核对结果与来源统计如下：',
+      W / 2, 414, { size: 22, weight: 500, color: C.ink2, align: 'center' });
     labelValue(ctx, '台账名称', ledger.fileName, leftX, rowsY[0], labelW, 380);
     labelValue(ctx, '工作表', ledger.sheetName || '—', rightX, rowsY[0], 78, 300);
     labelValue(ctx, '导入时间', ledger.importedAtText, leftX, rowsY[1], labelW, 370, { mono: false, size: 19 });
@@ -218,15 +227,18 @@
     labelValue(ctx, '签发主体', (payload.issuer || '') + ' / ' + (payload.signingService || ''), leftX, rowsY[2], labelW, 470, { size: 19 });
     labelValue(ctx, '经办人', payload.operator || '—', rightX, rowsY[2], 78, 300, { size: 19 });
     labelValue(ctx, '文档编号', payload.docId, leftX, rowsY[3], labelW, 350, { size: 18, mono: true });
-    labelValue(ctx, '核对状态', '全部已核对（' + (result.completionPct != null ? result.completionPct : 100) + '%）', rightX, rowsY[3], 78, 310, { size: 19, color: C.green });
+    labelValue(ctx, '核对状态', uncheckedCount > 0
+      ? ('部分核对（' + pctText + '%）')
+      : '全部已核对（100%）', rightX, rowsY[3], 78, 310, { size: 19, color: uncheckedCount > 0 ? C.amber : C.green });
 
     // 一、核对结果总览
     sectionTitle(ctx, '一、核对结果总览', 'VERIFICATION SUMMARY', 96, 706);
+    var hasAnomaly = anomalyTotal > 0;
     var tiles = [
       { label: '台账总数', value: fmt(ledger.total), unit: '条资产', sub: '不重复编号 ' + fmt(ledger.uniqueCodes) + ' 个', color: C.ink, bg: C.white, accent: '#9fb4aa' },
-      { label: '已核对', value: fmt(result.matchedRows), unit: '条', sub: '完成率 ' + (result.completionPct != null ? result.completionPct : 100) + '%', color: C.green, bg: C.greenSoft, accent: C.primary },
-      { label: '未核对', value: fmt(result.unmatchedRows), unit: '条', sub: '全部核对完成', color: C.ink2, bg: C.white, accent: '#9fb4aa' },
-      { label: '异常条码', value: fmt(payload.anomalies ? payload.anomalies.codeCount : 0), unit: '种', sub: (payload.anomalies ? '共扫到 ' + fmt(payload.anomalies.scanCount) + ' 次' : '共扫到 0 次'), color: (payload.anomalies && payload.anomalies.codeCount > 0) ? C.amber : C.ink2, bg: (payload.anomalies && payload.anomalies.codeCount > 0) ? C.amberSoft : C.white, accent: (payload.anomalies && payload.anomalies.codeCount > 0) ? '#dc9a3c' : '#9fb4aa' }
+      { label: '已核对', value: fmt(result.matchedRows), unit: '条', sub: '完成率 ' + pctText + '%', color: C.green, bg: C.greenSoft, accent: C.primary },
+      { label: '未核对', value: fmt(result.unmatchedRows), unit: '条', sub: uncheckedCount > 0 ? '按异常情况列示' : '没有未核对资产', color: uncheckedCount > 0 ? C.amber : C.ink2, bg: C.white, accent: uncheckedCount > 0 ? '#dc9a3c' : '#9fb4aa' },
+      { label: '异常情况', value: fmt(anomalyTotal), unit: '项', sub: '未核对 ' + fmt(uncheckedCount) + ' 条 · 未登记条码 ' + fmt(unknownCodeCount) + ' 种', color: hasAnomaly ? C.amber : C.ink2, bg: hasAnomaly ? C.amberSoft : C.white, accent: hasAnomaly ? '#dc9a3c' : '#9fb4aa' }
     ];
     var tw = (bw - 3 * 16) / 4, ty = 730, th = 152;
     tiles.forEach(function (t, i) {
@@ -238,7 +250,7 @@
       text(ctx, t.value, tx + 22, ty + 108, { size: 52, weight: 820, color: t.color });
       var vw = ctx.measureText ? (function () { ctx.save(); ctx.font = font(52, 820); var w = ctx.measureText(t.value).width; ctx.restore(); return w; })() : 0;
       text(ctx, t.unit, tx + 22 + vw + 8, ty + 106, { size: 17, weight: 600, color: C.muted });
-      text(ctx, t.sub, tx + 22, ty + 136, { size: 15, weight: 550, color: C.muted, maxWidth: tw - 44 });
+      text(ctx, t.sub, tx + 22, ty + 136, { size: 13.5, weight: 550, color: C.muted, maxWidth: tw - 36 });
     });
 
     // 二、核对方式与来源明细
@@ -253,7 +265,7 @@
     if ((src.legacyEvents || 0) > 0) {
       rows.push({ label: '旧版记录（未区分来源）', codes: src.legacyCodes || 0, events: src.legacyEvents || 0, note: '升级前产生的核对记录' });
     }
-    rows.push({ label: '异常条码（未匹配台账）', codes: payload.anomalies ? payload.anomalies.codeCount : 0, events: payload.anomalies ? payload.anomalies.scanCount : 0, note: '台账中不存在的编号，不计入已核对', warn: true });
+    rows.push({ label: '未登记条码（台账无此编号）', codes: unknownCodeCount, events: anoms.scanCount || 0, note: '扫到但台账中不存在的编号，不计入已核对', warn: true });
     var colX = [tx0 + 24, tx0 + 388, tx0 + 548, tx0 + 688];
     var headH = 42, rowH = 44;
     var tableH = headH + rows.length * rowH + 8;
@@ -280,7 +292,10 @@
     var dupText = (payload.duplicateEvents || 0) > 0
       ? '同一编号重复识别 ' + fmt(payload.duplicateEvents) + ' 次，只累计次数，不重复计入已核对。'
       : '核对过程中未发生重复识别。';
-    text(ctx, '注：' + dupText + '异常条码单独列示，不计入已核对资产。', tx0 + 4, noteY, { size: 15, weight: 500, color: C.muted, maxWidth: bw - 8 });
+    var anomalyNote = (uncheckedCount > 0 || unknownCodeCount > 0)
+      ? '未核对（未登记）资产 ' + fmt(uncheckedCount) + ' 条、未登记条码 ' + fmt(unknownCodeCount) + ' 种均属异常情况，不计入已核对，清单见附录。'
+      : '未核对 0 条、未登记条码 0 种，无异常情况。';
+    text(ctx, '注：' + dupText + anomalyNote, tx0 + 4, noteY, { size: 14.5, weight: 500, color: C.muted, maxWidth: bw - 8 });
 
     // 三、数字签名与验签（随明细表行数自适应，旧版记录多一行时压缩间距）
     var sigTop = tableTop + tableH + (rows.length > 4 ? 56 : 74);
@@ -319,22 +334,23 @@
     bottomFooter(ctx, payload, 1, totalPages);
   }
 
-  function drawAppendixPage(ctx, payload, info, items, startNo, pageNo, totalPages) {
+  function drawUncheckedAppendixPage(ctx, payload, info, items, startNo, pageNo, totalPages, title) {
     pageFrame(ctx);
     topBar(ctx, payload, '文档编号  ' + payload.docId + '  ·  附录');
-    spacedText(ctx, 'APPENDIX · ANOMALY BARCODE LIST', 96, 204, 2.4, { size: 14, weight: 600, color: C.gold });
-    text(ctx, '附录：异常条码清单', 96, 262, { size: 44, weight: 800, color: C.ink });
+    spacedText(ctx, 'APPENDIX · UNCHECKED ASSETS', 96, 204, 2.4, { size: 14, weight: 600, color: C.gold });
+    text(ctx, title || '附录：未核对（未登记）资产清单', 96, 262, { size: 42, weight: 800, color: C.ink, maxWidth: W - 192 });
     var anoms = payload.anomalies || {};
-    text(ctx, '共 ' + fmt(anoms.codeCount || 0) + ' 种异常条码，累计扫到 ' + fmt(anoms.scanCount || 0) + ' 次；以下列出 ' + fmt((anoms.list || []).length) + ' 种' + (anoms.truncated ? '（仅列前 200 种，完整清单请导出异常 CSV）' : ''), 96, 302, { size: 18, weight: 500, color: C.ink2, maxWidth: W - 192 });
+    text(ctx, '未核对（未登记）资产共 ' + fmt(anoms.uncheckedCount || items.length) + ' 条，按异常情况列示；以下列出 ' + fmt(items.length) + ' 条' +
+      (anoms.uncheckedTruncated ? '（仅列前 200 条，完整清单请导出未核对清单）' : ''), 96, 302, { size: 17, weight: 500, color: C.ink2, maxWidth: W - 192 });
 
     var tx = 96, ty = 332, tw = W - 192;
     var cols = [
-      { key: 'no', title: '序号', x: 26, align: 'left', width: 70, mono: true },
-      { key: 'code', title: '异常编号', x: 118, align: 'left', width: 330, mono: true },
-      { key: 'count', title: '扫码次数', x: 560, align: 'right', width: 120, mono: true },
-      { key: 'first', title: '首次扫码时间', x: 610, align: 'left', width: 210 },
-      { key: 'last', title: '最近扫码时间', x: 838, align: 'left', width: 210 },
-      { key: 'format', title: '条码类型', x: 1034, align: 'left', width: 100 }
+      { key: 'no', title: '序号', x: 24, align: 'left', width: 48 },
+      { key: 'code', title: '资产编号', x: 82, align: 'left', width: 212 },
+      { key: 'name', title: '资产名称', x: 306, align: 'left', width: 246 },
+      { key: 'department', title: '使用人 / 部门', x: 568, align: 'left', width: 138 },
+      { key: 'location', title: '存放地点 / 区域', x: 720, align: 'left', width: 190 },
+      { key: 'rowNo', title: '原表行', x: 1024, align: 'right', width: 66 }
     ];
     var rowH = 42, headH = 44;
     var tableH = headH + items.length * rowH + 12;
@@ -352,11 +368,53 @@
       var base = ry + 28;
       if (i % 2 === 1) { ctx.save(); ctx.fillStyle = 'rgba(244,248,246,.6)'; ctx.fillRect(tx + 2, ry, tw - 4, rowH); ctx.restore(); }
       text(ctx, String(startNo + i), tx + cols[0].x, base, { size: 15, weight: 600, color: C.muted, mono: true });
-      text(ctx, it.code, tx + cols[1].x, base, { size: 17, weight: 700, color: C.ink, mono: true, maxWidth: cols[1].width });
+      text(ctx, it.code, tx + cols[1].x, base, { size: 16, weight: 700, color: C.ink, mono: true, maxWidth: cols[1].width });
+      text(ctx, it.name || '—', tx + cols[2].x, base, { size: 16, weight: 600, color: C.ink, maxWidth: cols[2].width });
+      text(ctx, it.department || '—', tx + cols[3].x, base, { size: 15, weight: 500, color: C.ink2, maxWidth: cols[3].width });
+      text(ctx, it.location || '—', tx + cols[4].x, base, { size: 15, weight: 500, color: C.ink2, maxWidth: cols[4].width });
+      text(ctx, it.rowNo ? String(it.rowNo) : '—', tx + cols[5].x, base, { size: 14, weight: 600, color: C.muted, align: 'right', mono: true });
+    });
+    bottomFooter(ctx, payload, pageNo, totalPages);
+  }
+
+  function drawAppendixPage(ctx, payload, info, items, startNo, pageNo, totalPages, title) {
+    pageFrame(ctx);
+    topBar(ctx, payload, '文档编号  ' + payload.docId + '  ·  附录');
+    spacedText(ctx, 'APPENDIX · UNREGISTERED BARCODES', 96, 204, 2.4, { size: 14, weight: 600, color: C.gold });
+    text(ctx, title || '附录：未登记条码清单', 96, 262, { size: 42, weight: 800, color: C.ink, maxWidth: W - 192 });
+    var anoms = payload.anomalies || {};
+    text(ctx, '未登记条码共 ' + fmt(anoms.codeCount || 0) + ' 种，累计扫到 ' + fmt(anoms.scanCount || 0) + ' 次；以下列出 ' + fmt(items.length) + ' 种' + (anoms.truncated ? '（仅列前 200 种，完整清单请导出异常 CSV）' : ''), 96, 302, { size: 17, weight: 500, color: C.ink2, maxWidth: W - 192 });
+
+    var tx = 96, ty = 332, tw = W - 192;
+    var cols = [
+      { key: 'no', title: '序号', x: 24, align: 'left', width: 48 },
+      { key: 'code', title: '条码编号', x: 86, align: 'left', width: 260 },
+      { key: 'count', title: '扫码次数', x: 470, align: 'right', width: 80 },
+      { key: 'first', title: '首次扫码时间', x: 500, align: 'left', width: 172 },
+      { key: 'last', title: '最近扫码时间', x: 692, align: 'left', width: 172 },
+      { key: 'format', title: '条码类型', x: 890, align: 'left', width: 130 }
+    ];
+    var rowH = 42, headH = 44;
+    var tableH = headH + items.length * rowH + 12;
+    ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.92)'; roundRect(ctx, tx, ty, tw, tableH, 16); ctx.fill();
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1.3; roundRect(ctx, tx, ty, tw, tableH, 16); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.fillStyle = '#f2f7f4'; roundRect(ctx, tx + 1, ty + 1, tw - 2, headH, 15); ctx.fill(); ctx.restore();
+    line(ctx, tx, ty + headH, tx + tw, ty + headH, C.line, 1.2);
+    cols.forEach(function (c) {
+      if (c.align === 'right') text(ctx, c.title, tx + c.x, ty + 29, { size: 15, weight: 700, color: C.ink2, align: 'right' });
+      else text(ctx, c.title, tx + c.x, ty + 29, { size: 15, weight: 700, color: C.ink2 });
+    });
+    items.forEach(function (it, i) {
+      var ry = ty + headH + i * rowH;
+      if (i > 0) line(ctx, tx + 16, ry, tx + tw - 16, ry, C.lineSoft, 1);
+      var base = ry + 28;
+      if (i % 2 === 1) { ctx.save(); ctx.fillStyle = 'rgba(244,248,246,.6)'; ctx.fillRect(tx + 2, ry, tw - 4, rowH); ctx.restore(); }
+      text(ctx, String(startNo + i), tx + cols[0].x, base, { size: 15, weight: 600, color: C.muted, mono: true });
+      text(ctx, it.code, tx + cols[1].x, base, { size: 16, weight: 700, color: C.ink, mono: true, maxWidth: cols[1].width });
       text(ctx, fmt(it.count), tx + cols[2].x, base, { size: 17, weight: 750, color: C.amber, align: 'right', mono: true });
-      text(ctx, it.firstAtText || '—', tx + cols[3].x, base, { size: 15, weight: 500, color: C.ink2, mono: true, maxWidth: cols[3].width });
-      text(ctx, it.lastAtText || '—', tx + cols[4].x, base, { size: 15, weight: 500, color: C.ink2, mono: true, maxWidth: cols[4].width });
-      text(ctx, it.format || '—', tx + cols[5].x, base, { size: 15, weight: 500, color: C.ink2, maxWidth: cols[5].width });
+      text(ctx, it.firstAtText || '—', tx + cols[3].x, base, { size: 14, weight: 500, color: C.ink2, mono: true, maxWidth: cols[3].width });
+      text(ctx, it.lastAtText || '—', tx + cols[4].x, base, { size: 14, weight: 500, color: C.ink2, mono: true, maxWidth: cols[4].width });
+      text(ctx, it.format || '—', tx + cols[5].x, base, { size: 14, weight: 500, color: C.ink2, maxWidth: cols[5].width });
     });
     bottomFooter(ctx, payload, pageNo, totalPages);
   }
@@ -372,10 +430,16 @@
 
   async function renderPages(payload, info) {
     info = info || {};
-    var anomalies = (payload.anomalies && payload.anomalies.list) || [];
+    var anomalies = payload.anomalies || {};
+    var unchecked = Array.isArray(anomalies.uncheckedList) ? anomalies.uncheckedList : [];
+    var unknown = Array.isArray(anomalies.list) ? anomalies.list : [];
     var perPage = 26;
-    var appendixPages = anomalies.length ? Math.ceil(anomalies.length / perPage) : 0;
-    var totalPages = 1 + appendixPages;
+    var uncheckedPages = unchecked.length ? Math.ceil(unchecked.length / perPage) : 0;
+    var unknownPages = unknown.length ? Math.ceil(unknown.length / perPage) : 0;
+    var totalPages = 1 + uncheckedPages + unknownPages;
+    var hasBoth = unchecked.length > 0 && unknown.length > 0;
+    var uncheckedTitle = '附录' + (hasBoth ? ' A' : '') + '：未核对（未登记）资产清单';
+    var unknownTitle = '附录' + (hasBoth ? ' B' : '') + '：未登记条码清单';
     var pages = [];
     var canvas = document.createElement('canvas');
     canvas.width = W; canvas.height = H;
@@ -383,12 +447,21 @@
     if (!ctx) throw new Error('当前浏览器不支持 Canvas 绘图，无法生成证明');
     drawMainPage(ctx, payload, info, totalPages);
     pages.push({ jpeg: await canvasToJpeg(canvas), width: W, height: H });
-    for (var a = 0; a < appendixPages; a++) {
-      var slice = anomalies.slice(a * perPage, (a + 1) * perPage);
+    var pageNo = 2;
+    for (var u = 0; u < uncheckedPages; u++) {
+      var uSlice = unchecked.slice(u * perPage, (u + 1) * perPage);
       canvas = document.createElement('canvas');
       canvas.width = W; canvas.height = H;
       ctx = canvas.getContext('2d');
-      drawAppendixPage(ctx, payload, info, slice, a * perPage + 1, 2 + a, totalPages);
+      drawUncheckedAppendixPage(ctx, payload, info, uSlice, u * perPage + 1, pageNo++, totalPages, uncheckedTitle);
+      pages.push({ jpeg: await canvasToJpeg(canvas), width: W, height: H });
+    }
+    for (var a = 0; a < unknownPages; a++) {
+      var slice = unknown.slice(a * perPage, (a + 1) * perPage);
+      canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      ctx = canvas.getContext('2d');
+      drawAppendixPage(ctx, payload, info, slice, a * perPage + 1, pageNo++, totalPages, unknownTitle);
       pages.push({ jpeg: await canvasToJpeg(canvas), width: W, height: H });
     }
     return pages;

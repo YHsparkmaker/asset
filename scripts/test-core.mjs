@@ -336,11 +336,18 @@ test('记录模式：撤销、删除与清空记录均可回退；导出结构�
   assert(Core.recordExportFileName(1766460010000, 'xlsx').startsWith('资产扫码记录_'));
 });
 
-test('核对证明统计：来源分类（扫码/手动/手工标记/旧版）、异常与签发前置条件', () => {
+test('核对证明统计：来源分类（扫码/手动/手工标记/旧版）、异常情况与可签发', () => {
   const s = Core.createState(ledger);
-  let threw = false;
-  try { Core.buildAuditPayload(s, { issuedAt: 1000 }); } catch (e) { threw = /未核对/.test(e.message); }
-  eq(threw, true, '未全部核对时不得生成证明摘要');
+  const empty = Core.buildAuditPayload(s, { issuedAt: 1000, docId: 'AC-EMPTY' });
+  eq(empty.result.completed, false, '未核对也应允许生成证明摘要');
+  eq(empty.result.matchedRows, 0); eq(empty.result.unmatchedRows, 7); eq(empty.result.completionPct, 0);
+  eq(empty.anomalies.totalCount, 7); eq(empty.anomalies.uncheckedCount, 7); eq(empty.anomalies.uncheckedCodes, 6);
+  eq(empty.anomalies.codeCount, 0); eq(empty.anomalies.uncheckedList.length, 7);
+  eq(empty.anomalies.uncheckedList[0].code, '1003050268');
+  eq(empty.anomalies.uncheckedList[0].name, '电脑显示屏');
+  eq(empty.anomalies.uncheckedList[0].department, '德育处');
+  eq(empty.anomalies.uncheckedList[0].location, '综合楼109学生社团1');
+  eq(empty.anomalies.uncheckedTruncated, false);
   Core.recordScan(s, '1003050268', { now: 100, source: 'camera' });
   Core.recordScan(s, '1003050268', { now: 200, source: 'camera' });
   Core.recordScan(s, '1003047181', { now: 300, source: 'photo' });
@@ -369,6 +376,8 @@ test('核对证明统计：来源分类（扫码/手动/手工标记/旧版）�
   eq(p.sources.manualCodes, 3); eq(p.sources.manualEvents, 3);
   eq(p.sources.toggleCodes, 1); eq(p.sources.toggleEvents, 1);
   eq(p.anomalies.codeCount, 1); eq(p.anomalies.scanCount, 1); eq(p.anomalies.list[0].code, 'BAD-001');
+  eq(p.anomalies.totalCount, 1); eq(p.anomalies.uncheckedCount, 0); eq(p.anomalies.uncheckedCodes, 0);
+  eq(p.anomalies.uncheckedList.length, 0); eq(p.anomalies.uncheckedTruncated, false);
   eq(p.operator, '张老师');
 
   // 重复拍照后再撤销：来源计数与重复次数恢复
@@ -395,6 +404,37 @@ test('核对证明统计：来源分类（扫码/手动/手工标记/旧版）�
   eq(la.legacyEvents, 3); eq(la.legacyCodes, 2);
   eq(la.toggleEvents, 1); eq(la.toggleCodes, 1);
   eq(la.scanEvents, 0);
+});
+
+test('核对证明：部分核对时可签发，未核对（未登记）资产按异常情况列示并支持清单截断', () => {
+  const s = Core.createState(ledger);
+  Core.recordScan(s, '1003050268', { now: 100, source: 'photo' });
+  Core.recordScan(s, '1003050271', { now: 200, source: 'manual' });
+  Core.recordScan(s, 'GHOST-1', { now: 300, source: 'camera' });
+  Core.recordScan(s, 'GHOST-1', { now: 400, source: 'camera' });
+  const a = Core.getAuditStats(s);
+  eq(a.matchedRows, 3); eq(a.unmatchedRows, 4); eq(a.unmatchedCodes, 4);
+  eq(a.complete, false); eq(a.anomalyCount, 5);
+  const p = Core.buildAuditPayload(s, { issuedAt: 1766460000000, docId: 'AC-PARTIAL', operator: '王老师' });
+  eq(p.result.completed, false);
+  eq(p.result.matchedRows, 3); eq(p.result.unmatchedRows, 4); eq(p.result.completionPct, 42.86);
+  eq(p.anomalies.totalCount, 5); eq(p.anomalies.uncheckedCount, 4); eq(p.anomalies.uncheckedCodes, 4);
+  eq(p.anomalies.codeCount, 1); eq(p.anomalies.scanCount, 2);
+  eq(p.anomalies.uncheckedList.map(x => x.code).join(','), '1003047181,1003050269,1003050270,00120');
+  eq(p.anomalies.uncheckedList[0].name, '网络交换机');
+  eq(p.anomalies.list[0].code, 'GHOST-1');
+
+  const parsed = Core.parseSheetMatrix([['资产编号', '资产名称']].concat(
+    Array.from({ length: 210 }, (_, i) => ['B' + String(i + 1).padStart(4, '0'), '资产' + (i + 1)])
+  ), 0);
+  const big = Core.buildLedger(parsed, { codeCol: 0, mapping: { name: 1 }, fileName: 'big.xlsx', sheetName: 'Sheet1' });
+  const bs = Core.createState(big);
+  for (let i = 0; i < 205; i++) Core.recordScan(bs, 'X' + i, { now: i, source: 'manual' });
+  const bp = Core.buildAuditPayload(bs, { issuedAt: 1766460000000, docId: 'AC-BIG' });
+  eq(bp.result.matchedRows, 0); eq(bp.result.unmatchedRows, 210); eq(bp.result.completed, false);
+  eq(bp.anomalies.uncheckedList.length, 200); eq(bp.anomalies.uncheckedCount, 210); eq(bp.anomalies.uncheckedTruncated, true);
+  eq(bp.anomalies.codeCount, 205); eq(bp.anomalies.list.length, 200); eq(bp.anomalies.truncated, true);
+  eq(bp.anomalies.totalCount, 415);
 });
 
 test('性能：台账 5000 行时记录 2000 次扫码并统计', () => {

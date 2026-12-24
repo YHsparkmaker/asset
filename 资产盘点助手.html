@@ -991,7 +991,7 @@ a { color: var(--primary); }
   </main>
 
   <footer class="footer">
-    <span>资产盘点助手 v1.4.0</span>
+    <span>资产盘点助手 v1.4.1</span>
     <span class="dot">·</span>
     <button type="button" id="btnHelpFooter" class="link-btn">使用说明</button>
     <span class="dot">·</span>
@@ -1107,7 +1107,7 @@ a { color: var(--primary); }
         </button>
         <button type="button" class="export-option" id="btnExportSignedPdf" hidden>
           <span class="export-icon export-icon-signed"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 4.5 6v5.2c0 4.5 3 8.3 7.5 9.8 4.5-1.5 7.5-5.3 7.5-9.8V6L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.6 12.2 2.3 2.3 4.5-4.9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <span class="export-copy"><strong>签发防篡改 PDF 证明 <em>在线签发</em></strong><small id="exportSignHint">全部核对完成后可签发（含核对 / 手动输入 / 异常统计与数字签名）</small></span>
+          <span class="export-copy"><strong>签发防篡改 PDF 证明 <em>在线签发</em></strong><small id="exportSignHint">导入台账后即可签发（未核对资产按异常情况列示，含手动输入 / 异常统计与数字签名）</small></span>
           <svg class="export-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <button type="button" class="export-option" id="btnExportUnknownCsv">
@@ -1137,7 +1137,7 @@ a { color: var(--primary); }
           <span class="sign-service-dot" aria-hidden="true"></span>
           <div id="signServiceText">正在连接在线签发服务…</div>
         </div>
-        <p class="form-help">仅全部核对完成后可签发。证明写明台账总数、已核对数、连扫/拍照/手动输入/手工标记明细、异常条码数量与清单、签发时间与证书指纹等；签发后 PDF 任意内容被修改都会导致验签失败。</p>
+        <p class="form-help">导入台账后即可签发；未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发。证明写明台账总数、已核对数、未核对资产清单、连扫/拍照/手动输入/手工标记明细、未登记条码清单、签发时间与证书指纹等；签发后 PDF 任意内容被修改都会导致验签失败。</p>
         <div class="import-note" id="signNote"></div>
       </div>
       <div class="modal-foot">
@@ -1214,7 +1214,7 @@ a { color: var(--primary); }
       <div class="modal-body help-body">
         <div class="help-step"><span>1</span><div><strong>直接记录，或导入台账核对</strong><p>未导入台账时默认是<b>记录模式</b>：扫码、拍照或手动输入的编号直接记入记录清单，同一编号重复扫描只累计次数，可随时导出 Excel / CSV。点击“导入台账”可选择本地 .xlsx / .xls / .csv，或从<b>内置导入预设</b>载入（内置“高一责任书 12.21”“高二责任书 12.21”“高三责任书 12.21”，支持按年级、班级、办公室等关键词搜索，选择全部区域或单个区域）；导入后切换为核对模式，工具会自动匹配编号、名称、型号、使用人与责任区域。</p></div></div>
         <div class="help-step"><span>2</span><div><strong>扫码核对</strong><p><b>实时连扫：</b>需要 HTTPS 或电脑本机 localhost 访问，开启后把条码放进取景框，同一张标签一直停留只记一次，移开再扫会提示“重复扫描”。<br><b>拍照识别：</b>局域网 HTTP 也能用，点“拍照识别”直接调用系统相机；照片可以略倾斜，工具会自动裁剪放大并做小角度纠偏。<br><b>手动输入：</b>支持一次粘贴多行编号。</p></div></div>
-        <div class="help-step"><span>3</span><div><strong>导出结果 / 签发防篡改 PDF</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。<b>全部核对完成后</b>，可在“导出结果”中<b>在线签发防篡改 PDF 证明</b>：写明已核对数、扫码/拍照识别数、手动输入数、手工标记数、异常条码数与清单等，并由服务器端密钥数字签名；任何修改都会导致验签失败。收到 PDF 后，可点击页脚“验证签发 PDF”上传文件验真（验签在本机完成，文件不上传）。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
+        <div class="help-step"><span>3</span><div><strong>导出结果 / 签发防篡改 PDF</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。<b>导入台账后即可</b>在“导出结果”中<b>在线签发防篡改 PDF 证明</b>：写明已核对数、扫码/拍照识别数、手动输入数、手工标记数等；<b>未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发</b>，扫到但台账中没有的条码也单独列示。证明由服务器端密钥数字签名，任何修改都会导致验签失败。收到 PDF 后，可点击页脚“验证签发 PDF”上传文件验真（验签在本机完成，文件不上传）。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
         <div class="help-tip"><strong>让识别更快更准</strong><ul><li>让条码占画面宽度约一半，手机与标签尽量平行，对焦清晰后再拍。</li><li>避免反光和手指遮挡；光线不足时可用实时连扫右上角的补光灯。</li><li>优先用“拍照识别”或部署到 HTTPS 后使用实时连扫；识别引擎全部内置于本工具，不依赖外网。</li></ul></div>
       </div>
       <div class="modal-foot"><button type="button" class="btn btn-primary" data-close="helpModal">知道了</button></div>
@@ -1271,7 +1271,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var APP_VERSION = '1.4.0';
+  var APP_VERSION = '1.4.1';
   var UNDO_LIMIT = 20;
   var indexCache = new WeakMap();
 
@@ -2025,6 +2025,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var scannerSet = {};
     Object.keys(sets.camera).forEach(function (k) { scannerSet[k] = true; });
     Object.keys(sets.photo).forEach(function (k) { scannerSet[k] = true; });
+    var unmatchedCodeSet = {};
+    var ledgerRows = (state && state.ledger && state.ledger.rows) || [];
+    for (var r = 0; r < ledgerRows.length; r++) {
+      if (!state.scans || !state.scans[ledgerRows[r].code]) unmatchedCodeSet[ledgerRows[r].code] = true;
+    }
     return {
       total: stats.total,
       uniqueCodes: stats.uniqueCodes,
@@ -2045,21 +2050,52 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       legacyCodes: Object.keys(sets.legacy).length,
       unknownCodes: stats.unknownCodes,
       unknownScans: stats.unknownScans,
+      unmatchedCodes: Object.keys(unmatchedCodeSet).length,
+      anomalyCount: stats.unmatchedRows + stats.unknownCodes,
       duplicateEvents: duplicateEvents,
       undoCount: stats.undoCount
     };
   }
 
+  // 台账中尚未核对（没有核对登记）的行，按异常情况在证明中列示。
+  function getUncheckedList(state) {
+    if (!state || !state.ledger) return [];
+    var rows = state.ledger.rows || [];
+    var mapping = state.ledger.mapping || {};
+    var scans = state.scans || {};
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (scans[row.code]) continue;
+      var cells = row.cells || [];
+      function cell(col) {
+        return (typeof col === 'number' && col >= 0 && cells[col] != null) ? String(cells[col]) : '';
+      }
+      out.push({
+        code: row.code,
+        name: cell(mapping.name),
+        model: cell(mapping.model),
+        department: cell(mapping.department),
+        location: cell(mapping.location),
+        rowNo: row.rowNo || 0
+      });
+    }
+    return out;
+  }
+
   // 生成可签名的核对证明摘要（写入 PDF 可见内容与 PDF 签名域元数据）。
+  // 未全部核对时同样可签发：未核对（未登记）资产与扫到但台账无此编号的条码都作为异常情况列示。
   function buildAuditPayload(state, meta) {
     meta = meta || {};
     if (!state || !state.ledger) throw new Error('未导入台账，不能生成核对证明');
     var audit = getAuditStats(state);
-    if (!audit.complete) throw new Error('还有 ' + audit.unmatchedRows + ' 条资产未核对，全部完成后才能签发');
+    if (!audit.total) throw new Error('台账为空，不能生成核对证明');
     var issuedAt = typeof meta.issuedAt === 'number' ? meta.issuedAt : Date.now();
     var ledger = state.ledger;
     var allUnknown = getUnknownList(state);
     var listedUnknown = allUnknown.slice(0, 200);
+    var allUnchecked = getUncheckedList(state);
+    var listedUnchecked = allUnchecked.slice(0, 200);
     return {
       schema: 'asset-check-audit/v1',
       docId: meta.docId || '',
@@ -2082,7 +2118,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         matchedCodes: audit.matchedCodes,
         unmatchedRows: audit.unmatchedRows,
         completionPct: audit.total ? Math.round(audit.progress * 10000) / 100 : 0,
-        completed: true
+        completed: audit.complete
       },
       sources: {
         scanCodes: audit.scanCodes,
@@ -2097,12 +2133,19 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         legacyEvents: audit.legacyEvents
       },
       anomalies: {
+        totalCount: audit.anomalyCount,
+        uncheckedCount: audit.unmatchedRows,
+        uncheckedCodes: audit.unmatchedCodes,
         codeCount: audit.unknownCodes,
         scanCount: audit.unknownScans,
         list: listedUnknown.map(function (u) {
           return { code: u.code, count: u.count, firstAtText: u.firstAtText, lastAtText: u.lastAtText, format: u.format || '' };
         }),
-        truncated: allUnknown.length > listedUnknown.length
+        truncated: allUnknown.length > listedUnknown.length,
+        uncheckedList: listedUnchecked.map(function (r) {
+          return { code: r.code, name: r.name, model: r.model, department: r.department, location: r.location, rowNo: r.rowNo };
+        }),
+        uncheckedTruncated: allUnchecked.length > listedUnchecked.length
       },
       duplicateEvents: audit.duplicateEvents,
       undoCount: audit.undoCount
@@ -2287,6 +2330,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     recordCsv: recordCsv,
     getStats: getStats,
     getAuditStats: getAuditStats,
+    getUncheckedList: getUncheckedList,
     buildAuditPayload: buildAuditPayload,
     filterRows: filterRows,
     getUnknownList: getUnknownList,
@@ -2858,7 +2902,6 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     drawStar(ctx, W / 2, 322, 4, 9, 3.5);
     ctx.save(); ctx.fillStyle = C.gold; drawStar(ctx, W / 2, 322, 4, 8, 3.2); ctx.restore();
     text(ctx, '电子签发 · 防篡改 · 可在线验签', W / 2, 366, { size: 23, weight: 600, color: C.primary, align: 'center' });
-    text(ctx, '兹证明本证明所载台账的固定资产已完成全部核对，核对结果与来源统计如下：', W / 2, 414, { size: 22, weight: 500, color: C.ink2, align: 'center' });
 
     // 基本信息卡
     var bx = 96, by = 444, bw = W - 192, bh = 196;
@@ -2868,6 +2911,16 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     var rowsY = [by + 42, by + 88, by + 134, by + 178];
     var ledger = payload.ledger || {};
     var result = payload.result || {};
+    var anoms = payload.anomalies || {};
+    var uncheckedCount = typeof anoms.uncheckedCount === 'number' ? anoms.uncheckedCount : (result.unmatchedRows || 0);
+    var unknownCodeCount = anoms.codeCount || 0;
+    var anomalyTotal = typeof anoms.totalCount === 'number' ? anoms.totalCount : (uncheckedCount + unknownCodeCount);
+    var partial = uncheckedCount > 0;
+    var pctText = result.completionPct != null ? result.completionPct : 100;
+    text(ctx, partial
+      ? '兹证明本证明所载台账的固定资产核对情况如下（未核对完成的资产按异常情况列示）：'
+      : '兹证明本证明所载台账的固定资产已完成全部核对，核对结果与来源统计如下：',
+      W / 2, 414, { size: 22, weight: 500, color: C.ink2, align: 'center' });
     labelValue(ctx, '台账名称', ledger.fileName, leftX, rowsY[0], labelW, 380);
     labelValue(ctx, '工作表', ledger.sheetName || '—', rightX, rowsY[0], 78, 300);
     labelValue(ctx, '导入时间', ledger.importedAtText, leftX, rowsY[1], labelW, 370, { mono: false, size: 19 });
@@ -2875,15 +2928,18 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     labelValue(ctx, '签发主体', (payload.issuer || '') + ' / ' + (payload.signingService || ''), leftX, rowsY[2], labelW, 470, { size: 19 });
     labelValue(ctx, '经办人', payload.operator || '—', rightX, rowsY[2], 78, 300, { size: 19 });
     labelValue(ctx, '文档编号', payload.docId, leftX, rowsY[3], labelW, 350, { size: 18, mono: true });
-    labelValue(ctx, '核对状态', '全部已核对（' + (result.completionPct != null ? result.completionPct : 100) + '%）', rightX, rowsY[3], 78, 310, { size: 19, color: C.green });
+    labelValue(ctx, '核对状态', uncheckedCount > 0
+      ? ('部分核对（' + pctText + '%）')
+      : '全部已核对（100%）', rightX, rowsY[3], 78, 310, { size: 19, color: uncheckedCount > 0 ? C.amber : C.green });
 
     // 一、核对结果总览
     sectionTitle(ctx, '一、核对结果总览', 'VERIFICATION SUMMARY', 96, 706);
+    var hasAnomaly = anomalyTotal > 0;
     var tiles = [
       { label: '台账总数', value: fmt(ledger.total), unit: '条资产', sub: '不重复编号 ' + fmt(ledger.uniqueCodes) + ' 个', color: C.ink, bg: C.white, accent: '#9fb4aa' },
-      { label: '已核对', value: fmt(result.matchedRows), unit: '条', sub: '完成率 ' + (result.completionPct != null ? result.completionPct : 100) + '%', color: C.green, bg: C.greenSoft, accent: C.primary },
-      { label: '未核对', value: fmt(result.unmatchedRows), unit: '条', sub: '全部核对完成', color: C.ink2, bg: C.white, accent: '#9fb4aa' },
-      { label: '异常条码', value: fmt(payload.anomalies ? payload.anomalies.codeCount : 0), unit: '种', sub: (payload.anomalies ? '共扫到 ' + fmt(payload.anomalies.scanCount) + ' 次' : '共扫到 0 次'), color: (payload.anomalies && payload.anomalies.codeCount > 0) ? C.amber : C.ink2, bg: (payload.anomalies && payload.anomalies.codeCount > 0) ? C.amberSoft : C.white, accent: (payload.anomalies && payload.anomalies.codeCount > 0) ? '#dc9a3c' : '#9fb4aa' }
+      { label: '已核对', value: fmt(result.matchedRows), unit: '条', sub: '完成率 ' + pctText + '%', color: C.green, bg: C.greenSoft, accent: C.primary },
+      { label: '未核对', value: fmt(result.unmatchedRows), unit: '条', sub: uncheckedCount > 0 ? '按异常情况列示' : '没有未核对资产', color: uncheckedCount > 0 ? C.amber : C.ink2, bg: C.white, accent: uncheckedCount > 0 ? '#dc9a3c' : '#9fb4aa' },
+      { label: '异常情况', value: fmt(anomalyTotal), unit: '项', sub: '未核对 ' + fmt(uncheckedCount) + ' 条 · 未登记条码 ' + fmt(unknownCodeCount) + ' 种', color: hasAnomaly ? C.amber : C.ink2, bg: hasAnomaly ? C.amberSoft : C.white, accent: hasAnomaly ? '#dc9a3c' : '#9fb4aa' }
     ];
     var tw = (bw - 3 * 16) / 4, ty = 730, th = 152;
     tiles.forEach(function (t, i) {
@@ -2895,7 +2951,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       text(ctx, t.value, tx + 22, ty + 108, { size: 52, weight: 820, color: t.color });
       var vw = ctx.measureText ? (function () { ctx.save(); ctx.font = font(52, 820); var w = ctx.measureText(t.value).width; ctx.restore(); return w; })() : 0;
       text(ctx, t.unit, tx + 22 + vw + 8, ty + 106, { size: 17, weight: 600, color: C.muted });
-      text(ctx, t.sub, tx + 22, ty + 136, { size: 15, weight: 550, color: C.muted, maxWidth: tw - 44 });
+      text(ctx, t.sub, tx + 22, ty + 136, { size: 13.5, weight: 550, color: C.muted, maxWidth: tw - 36 });
     });
 
     // 二、核对方式与来源明细
@@ -2910,7 +2966,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     if ((src.legacyEvents || 0) > 0) {
       rows.push({ label: '旧版记录（未区分来源）', codes: src.legacyCodes || 0, events: src.legacyEvents || 0, note: '升级前产生的核对记录' });
     }
-    rows.push({ label: '异常条码（未匹配台账）', codes: payload.anomalies ? payload.anomalies.codeCount : 0, events: payload.anomalies ? payload.anomalies.scanCount : 0, note: '台账中不存在的编号，不计入已核对', warn: true });
+    rows.push({ label: '未登记条码（台账无此编号）', codes: unknownCodeCount, events: anoms.scanCount || 0, note: '扫到但台账中不存在的编号，不计入已核对', warn: true });
     var colX = [tx0 + 24, tx0 + 388, tx0 + 548, tx0 + 688];
     var headH = 42, rowH = 44;
     var tableH = headH + rows.length * rowH + 8;
@@ -2937,7 +2993,10 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     var dupText = (payload.duplicateEvents || 0) > 0
       ? '同一编号重复识别 ' + fmt(payload.duplicateEvents) + ' 次，只累计次数，不重复计入已核对。'
       : '核对过程中未发生重复识别。';
-    text(ctx, '注：' + dupText + '异常条码单独列示，不计入已核对资产。', tx0 + 4, noteY, { size: 15, weight: 500, color: C.muted, maxWidth: bw - 8 });
+    var anomalyNote = (uncheckedCount > 0 || unknownCodeCount > 0)
+      ? '未核对（未登记）资产 ' + fmt(uncheckedCount) + ' 条、未登记条码 ' + fmt(unknownCodeCount) + ' 种均属异常情况，不计入已核对，清单见附录。'
+      : '未核对 0 条、未登记条码 0 种，无异常情况。';
+    text(ctx, '注：' + dupText + anomalyNote, tx0 + 4, noteY, { size: 14.5, weight: 500, color: C.muted, maxWidth: bw - 8 });
 
     // 三、数字签名与验签（随明细表行数自适应，旧版记录多一行时压缩间距）
     var sigTop = tableTop + tableH + (rows.length > 4 ? 56 : 74);
@@ -2976,22 +3035,23 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     bottomFooter(ctx, payload, 1, totalPages);
   }
 
-  function drawAppendixPage(ctx, payload, info, items, startNo, pageNo, totalPages) {
+  function drawUncheckedAppendixPage(ctx, payload, info, items, startNo, pageNo, totalPages, title) {
     pageFrame(ctx);
     topBar(ctx, payload, '文档编号  ' + payload.docId + '  ·  附录');
-    spacedText(ctx, 'APPENDIX · ANOMALY BARCODE LIST', 96, 204, 2.4, { size: 14, weight: 600, color: C.gold });
-    text(ctx, '附录：异常条码清单', 96, 262, { size: 44, weight: 800, color: C.ink });
+    spacedText(ctx, 'APPENDIX · UNCHECKED ASSETS', 96, 204, 2.4, { size: 14, weight: 600, color: C.gold });
+    text(ctx, title || '附录：未核对（未登记）资产清单', 96, 262, { size: 42, weight: 800, color: C.ink, maxWidth: W - 192 });
     var anoms = payload.anomalies || {};
-    text(ctx, '共 ' + fmt(anoms.codeCount || 0) + ' 种异常条码，累计扫到 ' + fmt(anoms.scanCount || 0) + ' 次；以下列出 ' + fmt((anoms.list || []).length) + ' 种' + (anoms.truncated ? '（仅列前 200 种，完整清单请导出异常 CSV）' : ''), 96, 302, { size: 18, weight: 500, color: C.ink2, maxWidth: W - 192 });
+    text(ctx, '未核对（未登记）资产共 ' + fmt(anoms.uncheckedCount || items.length) + ' 条，按异常情况列示；以下列出 ' + fmt(items.length) + ' 条' +
+      (anoms.uncheckedTruncated ? '（仅列前 200 条，完整清单请导出未核对清单）' : ''), 96, 302, { size: 17, weight: 500, color: C.ink2, maxWidth: W - 192 });
 
     var tx = 96, ty = 332, tw = W - 192;
     var cols = [
-      { key: 'no', title: '序号', x: 26, align: 'left', width: 70, mono: true },
-      { key: 'code', title: '异常编号', x: 118, align: 'left', width: 330, mono: true },
-      { key: 'count', title: '扫码次数', x: 560, align: 'right', width: 120, mono: true },
-      { key: 'first', title: '首次扫码时间', x: 610, align: 'left', width: 210 },
-      { key: 'last', title: '最近扫码时间', x: 838, align: 'left', width: 210 },
-      { key: 'format', title: '条码类型', x: 1034, align: 'left', width: 100 }
+      { key: 'no', title: '序号', x: 24, align: 'left', width: 48 },
+      { key: 'code', title: '资产编号', x: 82, align: 'left', width: 212 },
+      { key: 'name', title: '资产名称', x: 306, align: 'left', width: 246 },
+      { key: 'department', title: '使用人 / 部门', x: 568, align: 'left', width: 138 },
+      { key: 'location', title: '存放地点 / 区域', x: 720, align: 'left', width: 190 },
+      { key: 'rowNo', title: '原表行', x: 1024, align: 'right', width: 66 }
     ];
     var rowH = 42, headH = 44;
     var tableH = headH + items.length * rowH + 12;
@@ -3009,11 +3069,53 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       var base = ry + 28;
       if (i % 2 === 1) { ctx.save(); ctx.fillStyle = 'rgba(244,248,246,.6)'; ctx.fillRect(tx + 2, ry, tw - 4, rowH); ctx.restore(); }
       text(ctx, String(startNo + i), tx + cols[0].x, base, { size: 15, weight: 600, color: C.muted, mono: true });
-      text(ctx, it.code, tx + cols[1].x, base, { size: 17, weight: 700, color: C.ink, mono: true, maxWidth: cols[1].width });
+      text(ctx, it.code, tx + cols[1].x, base, { size: 16, weight: 700, color: C.ink, mono: true, maxWidth: cols[1].width });
+      text(ctx, it.name || '—', tx + cols[2].x, base, { size: 16, weight: 600, color: C.ink, maxWidth: cols[2].width });
+      text(ctx, it.department || '—', tx + cols[3].x, base, { size: 15, weight: 500, color: C.ink2, maxWidth: cols[3].width });
+      text(ctx, it.location || '—', tx + cols[4].x, base, { size: 15, weight: 500, color: C.ink2, maxWidth: cols[4].width });
+      text(ctx, it.rowNo ? String(it.rowNo) : '—', tx + cols[5].x, base, { size: 14, weight: 600, color: C.muted, align: 'right', mono: true });
+    });
+    bottomFooter(ctx, payload, pageNo, totalPages);
+  }
+
+  function drawAppendixPage(ctx, payload, info, items, startNo, pageNo, totalPages, title) {
+    pageFrame(ctx);
+    topBar(ctx, payload, '文档编号  ' + payload.docId + '  ·  附录');
+    spacedText(ctx, 'APPENDIX · UNREGISTERED BARCODES', 96, 204, 2.4, { size: 14, weight: 600, color: C.gold });
+    text(ctx, title || '附录：未登记条码清单', 96, 262, { size: 42, weight: 800, color: C.ink, maxWidth: W - 192 });
+    var anoms = payload.anomalies || {};
+    text(ctx, '未登记条码共 ' + fmt(anoms.codeCount || 0) + ' 种，累计扫到 ' + fmt(anoms.scanCount || 0) + ' 次；以下列出 ' + fmt(items.length) + ' 种' + (anoms.truncated ? '（仅列前 200 种，完整清单请导出异常 CSV）' : ''), 96, 302, { size: 17, weight: 500, color: C.ink2, maxWidth: W - 192 });
+
+    var tx = 96, ty = 332, tw = W - 192;
+    var cols = [
+      { key: 'no', title: '序号', x: 24, align: 'left', width: 48 },
+      { key: 'code', title: '条码编号', x: 86, align: 'left', width: 260 },
+      { key: 'count', title: '扫码次数', x: 470, align: 'right', width: 80 },
+      { key: 'first', title: '首次扫码时间', x: 500, align: 'left', width: 172 },
+      { key: 'last', title: '最近扫码时间', x: 692, align: 'left', width: 172 },
+      { key: 'format', title: '条码类型', x: 890, align: 'left', width: 130 }
+    ];
+    var rowH = 42, headH = 44;
+    var tableH = headH + items.length * rowH + 12;
+    ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.92)'; roundRect(ctx, tx, ty, tw, tableH, 16); ctx.fill();
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1.3; roundRect(ctx, tx, ty, tw, tableH, 16); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.fillStyle = '#f2f7f4'; roundRect(ctx, tx + 1, ty + 1, tw - 2, headH, 15); ctx.fill(); ctx.restore();
+    line(ctx, tx, ty + headH, tx + tw, ty + headH, C.line, 1.2);
+    cols.forEach(function (c) {
+      if (c.align === 'right') text(ctx, c.title, tx + c.x, ty + 29, { size: 15, weight: 700, color: C.ink2, align: 'right' });
+      else text(ctx, c.title, tx + c.x, ty + 29, { size: 15, weight: 700, color: C.ink2 });
+    });
+    items.forEach(function (it, i) {
+      var ry = ty + headH + i * rowH;
+      if (i > 0) line(ctx, tx + 16, ry, tx + tw - 16, ry, C.lineSoft, 1);
+      var base = ry + 28;
+      if (i % 2 === 1) { ctx.save(); ctx.fillStyle = 'rgba(244,248,246,.6)'; ctx.fillRect(tx + 2, ry, tw - 4, rowH); ctx.restore(); }
+      text(ctx, String(startNo + i), tx + cols[0].x, base, { size: 15, weight: 600, color: C.muted, mono: true });
+      text(ctx, it.code, tx + cols[1].x, base, { size: 16, weight: 700, color: C.ink, mono: true, maxWidth: cols[1].width });
       text(ctx, fmt(it.count), tx + cols[2].x, base, { size: 17, weight: 750, color: C.amber, align: 'right', mono: true });
-      text(ctx, it.firstAtText || '—', tx + cols[3].x, base, { size: 15, weight: 500, color: C.ink2, mono: true, maxWidth: cols[3].width });
-      text(ctx, it.lastAtText || '—', tx + cols[4].x, base, { size: 15, weight: 500, color: C.ink2, mono: true, maxWidth: cols[4].width });
-      text(ctx, it.format || '—', tx + cols[5].x, base, { size: 15, weight: 500, color: C.ink2, maxWidth: cols[5].width });
+      text(ctx, it.firstAtText || '—', tx + cols[3].x, base, { size: 14, weight: 500, color: C.ink2, mono: true, maxWidth: cols[3].width });
+      text(ctx, it.lastAtText || '—', tx + cols[4].x, base, { size: 14, weight: 500, color: C.ink2, mono: true, maxWidth: cols[4].width });
+      text(ctx, it.format || '—', tx + cols[5].x, base, { size: 14, weight: 500, color: C.ink2, maxWidth: cols[5].width });
     });
     bottomFooter(ctx, payload, pageNo, totalPages);
   }
@@ -3029,10 +3131,16 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
 
   async function renderPages(payload, info) {
     info = info || {};
-    var anomalies = (payload.anomalies && payload.anomalies.list) || [];
+    var anomalies = payload.anomalies || {};
+    var unchecked = Array.isArray(anomalies.uncheckedList) ? anomalies.uncheckedList : [];
+    var unknown = Array.isArray(anomalies.list) ? anomalies.list : [];
     var perPage = 26;
-    var appendixPages = anomalies.length ? Math.ceil(anomalies.length / perPage) : 0;
-    var totalPages = 1 + appendixPages;
+    var uncheckedPages = unchecked.length ? Math.ceil(unchecked.length / perPage) : 0;
+    var unknownPages = unknown.length ? Math.ceil(unknown.length / perPage) : 0;
+    var totalPages = 1 + uncheckedPages + unknownPages;
+    var hasBoth = unchecked.length > 0 && unknown.length > 0;
+    var uncheckedTitle = '附录' + (hasBoth ? ' A' : '') + '：未核对（未登记）资产清单';
+    var unknownTitle = '附录' + (hasBoth ? ' B' : '') + '：未登记条码清单';
     var pages = [];
     var canvas = document.createElement('canvas');
     canvas.width = W; canvas.height = H;
@@ -3040,12 +3148,21 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     if (!ctx) throw new Error('当前浏览器不支持 Canvas 绘图，无法生成证明');
     drawMainPage(ctx, payload, info, totalPages);
     pages.push({ jpeg: await canvasToJpeg(canvas), width: W, height: H });
-    for (var a = 0; a < appendixPages; a++) {
-      var slice = anomalies.slice(a * perPage, (a + 1) * perPage);
+    var pageNo = 2;
+    for (var u = 0; u < uncheckedPages; u++) {
+      var uSlice = unchecked.slice(u * perPage, (u + 1) * perPage);
       canvas = document.createElement('canvas');
       canvas.width = W; canvas.height = H;
       ctx = canvas.getContext('2d');
-      drawAppendixPage(ctx, payload, info, slice, a * perPage + 1, 2 + a, totalPages);
+      drawUncheckedAppendixPage(ctx, payload, info, uSlice, u * perPage + 1, pageNo++, totalPages, uncheckedTitle);
+      pages.push({ jpeg: await canvasToJpeg(canvas), width: W, height: H });
+    }
+    for (var a = 0; a < unknownPages; a++) {
+      var slice = unknown.slice(a * perPage, (a + 1) * perPage);
+      canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      ctx = canvas.getContext('2d');
+      drawAppendixPage(ctx, payload, info, slice, a * perPage + 1, pageNo++, totalPages, unknownTitle);
       pages.push({ jpeg: await canvasToJpeg(canvas), width: W, height: H });
     }
     return pages;
@@ -5268,12 +5385,17 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     if (!state || !state.ledger) { btn.hidden = true; return; }
     btn.hidden = false;
     var s = Core.getStats(state);
-    var ok = s.total > 0 && s.unmatchedRows === 0;
-    btn.disabled = !ok;
-    btn.title = ok ? '' : '全部核对完成后才能签发（还剩 ' + formatCount(s.unmatchedRows) + ' 条未核对）';
-    setText('exportSignHint', ok
-      ? '全部已核对 · 在线签发数字签名 PDF（含扫码 / 手动输入 / 异常统计）'
-      : '全部核对完成后可签发（还剩 ' + formatCount(s.unmatchedRows) + ' 条未核对）');
+    if (!s.total) {
+      btn.disabled = true;
+      btn.title = '台账为空，无法签发';
+      setText('exportSignHint', '台账为空，无法签发');
+      return;
+    }
+    btn.disabled = false;
+    btn.title = '';
+    setText('exportSignHint', s.unmatchedRows > 0
+      ? '未完成核对也可签发 · ' + formatCount(s.unmatchedRows) + ' 条未核对（未登记）将按异常情况列示'
+      : '全部已核对 · 在线签发数字签名 PDF（含扫码 / 手动输入 / 异常统计）');
   }
   function exportXlsx() {
     if (!state) return;
@@ -5341,10 +5463,9 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     return out;
   }
   function getSignEligibility() {
-    if (!state || !state.ledger) return { ok: false, reason: '仅核对模式且全部资产核对完成后可在线签发' };
+    if (!state || !state.ledger) return { ok: false, reason: '仅核对模式（已导入台账）可在线签发' };
     var s = Core.getStats(state);
     if (!s.total) return { ok: false, reason: '台账为空，无法签发' };
-    if (s.unmatchedRows > 0) return { ok: false, reason: '还有 ' + formatCount(s.unmatchedRows) + ' 条资产未核对，全部核对完成后才能签发' };
     return { ok: true };
   }
   async function refreshSigningService() {
@@ -5373,14 +5494,16 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
   }
   function openSignModal() {
     var elig = getSignEligibility();
-    if (!elig.ok) { toast(elig.reason || '全部核对完成后才能签发'); return; }
+    if (!elig.ok) { toast(elig.reason || '暂不能签发'); return; }
     closeModal('exportModal');
     var a = Core.getAuditStats(state);
+    var hasUnchecked = a.unmatchedRows > 0;
+    var hasAnomaly = a.anomalyCount > 0;
     $('signSummary').innerHTML =
-      '<div class="sign-stat is-ok"><span>已核对 / 台账总数</span><strong>' + formatCount(a.matchedRows) + ' / ' + formatCount(a.total) + '</strong><small>全部核对完成 · 未核对 0 条</small></div>' +
+      '<div class="sign-stat' + (hasUnchecked ? '' : ' is-ok') + '"><span>已核对 / 台账总数</span><strong>' + formatCount(a.matchedRows) + ' / ' + formatCount(a.total) + '</strong><small>' + (hasUnchecked ? '未核对 ' + formatCount(a.unmatchedRows) + ' 条（按异常情况列示）' : '全部核对完成 · 未核对 0 条') + '</small></div>' +
       '<div class="sign-stat"><span>手动输入核对</span><strong>' + formatCount(a.manualCodes) + ' 个编号</strong><small>' + formatCount(a.manualEvents) + ' 次输入 · 手工标记 ' + formatCount(a.toggleCodes) + ' 个</small></div>' +
       '<div class="sign-stat"><span>扫码 / 拍照核对</span><strong>' + formatCount(a.scanCodes) + ' 个编号</strong><small>' + formatCount(a.scanEvents) + ' 次识别（连扫 ' + formatCount(a.cameraEvents) + ' · 拍照 ' + formatCount(a.photoEvents) + '）</small></div>' +
-      '<div class="sign-stat' + (a.unknownCodes > 0 ? ' is-warn' : '') + '"><span>异常条码</span><strong>' + formatCount(a.unknownCodes) + ' 种</strong><small>共扫到 ' + formatCount(a.unknownScans) + ' 次（不计入已核对）</small></div>';
+      '<div class="sign-stat' + (hasAnomaly ? ' is-warn' : '') + '"><span>异常情况</span><strong>' + formatCount(a.anomalyCount) + ' 项</strong><small>未核对 ' + formatCount(a.unmatchedRows) + ' 条 · 未登记条码 ' + formatCount(a.unknownCodes) + ' 种' + (a.unknownCodes > 0 ? '（扫 ' + formatCount(a.unknownScans) + ' 次）' : '') + '</small></div>';
     $('signOperator').value = prefs.signOperator || '';
     $('signNote').textContent = '';
     $('signNote').className = 'import-note';
@@ -5482,22 +5605,56 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       '<p>已用文件内嵌证书公钥验证 PKCS#7 签名，并通过 SHA-256 摘要校验（覆盖签名域以外的全部字节）。</p></div></div>';
     if (s) {
       var src = s.sources || {};
+      var an = s.anomalies || {};
+      var resResult = s.result || {};
+      var resLedger = s.ledger || {};
+      var unl = Math.max(0, Number(resResult.unmatchedRows) || 0);
+      var uncheckedCount = typeof an.uncheckedCount === 'number' ? an.uncheckedCount : unl;
+      var unknownCodes = Number(an.codeCount) || 0;
+      var anomalyTotal = typeof an.totalCount === 'number' ? an.totalCount : (uncheckedCount + unknownCodes);
       html += '<div class="verify-summary">' +
-        '<span>已核对<b>' + formatCount(s.result && s.result.matchedRows) + ' / ' + formatCount(s.ledger && s.ledger.total) + '</b></span>' +
+        '<span>已核对<b>' + formatCount(resResult.matchedRows) + ' / ' + formatCount(resLedger.total) + '</b></span>' +
+        (uncheckedCount > 0 ? '<span>未核对<b>' + formatCount(uncheckedCount) + ' 条</b></span>' : '') +
+        '<span>异常情况<b>' + formatCount(anomalyTotal) + ' 项</b></span>' +
         '<span>扫码识别<b>' + formatCount(src.scanCodes) + ' 个 · ' + formatCount(src.scanEvents) + ' 次</b></span>' +
         '<span>手动输入<b>' + formatCount(src.manualCodes) + ' 个 · ' + formatCount(src.manualEvents) + ' 次</b></span>' +
         '<span>手工标记<b>' + formatCount(src.toggleCodes) + ' 个</b></span>' +
-        '<span>异常条码<b>' + formatCount(s.anomalies && s.anomalies.codeCount) + ' 种 · ' + formatCount(s.anomalies && s.anomalies.scanCount) + ' 次</b></span>' +
+        '<span>未登记条码<b>' + formatCount(unknownCodes) + ' 种 · ' + formatCount(an.scanCount) + ' 次</b></span>' +
         '</div>';
+    }
+    var verifyGridHtml = '';
+    if (s) {
+      var src2 = s.sources || {};
+      var an2 = s.anomalies || {};
+      var rr = s.result || {};
+      var lg = s.ledger || {};
+      var unl2 = Math.max(0, Number(rr.unmatchedRows) || 0);
+      var uc2 = typeof an2.uncheckedCount === 'number' ? an2.uncheckedCount : unl2;
+      var uk2 = Number(an2.codeCount) || 0;
+      var at2 = typeof an2.totalCount === 'number' ? an2.totalCount : (uc2 + uk2);
+      var resultLine = '已核对 ' + formatCount(rr.matchedRows) + ' 条 / 共 ' + formatCount(lg.total) + ' 条 · ' +
+        (unl2 > 0 ? '未核对 ' + formatCount(unl2) + ' 条（按异常情况列示）' : '未核对 0 条（全部核对完成）');
+      var uncheckedLine = '';
+      if (uc2 > 0) {
+        var uList = Array.isArray(an2.uncheckedList) ? an2.uncheckedList : [];
+        var sampleCodes = uList.slice(0, 8).map(function (x) { return x && x.code ? x.code : ''; }).filter(Boolean).join('、');
+        uncheckedLine = formatCount(uc2) + ' 条' +
+          (sampleCodes ? ('（前 ' + Math.min(8, uList.length) + ' 条：' + sampleCodes + (uList.length < uc2 || an2.uncheckedTruncated ? ' 等' : '') + '）') : '') +
+          '；完整清单见 PDF 附录';
+      }
+      verifyGridHtml +=
+        verifyItem('核对结果', resultLine, { full: true }) +
+        verifyItem('核对方式明细', '扫码识别（连扫 ' + formatCount(src2.cameraEvents) + ' 次 / 拍照 ' + formatCount(src2.photoEvents) + ' 次） ' + formatCount(src2.scanCodes) + ' 个编号；手动输入 ' + formatCount(src2.manualCodes) + ' 个编号 / ' + formatCount(src2.manualEvents) + ' 次；手工标记 ' + formatCount(src2.toggleCodes) + ' 个编号' + ((src2.legacyEvents || 0) > 0 ? '；旧版未区分来源 ' + formatCount(src2.legacyEvents) + ' 次' : ''), { full: true }) +
+        verifyItem('异常情况', '共 ' + formatCount(at2) + ' 项：未核对（未登记）资产 ' + formatCount(uc2) + ' 条 + 未登记条码 ' + formatCount(uk2) + ' 种' + (uc2 === 0 && uk2 === 0 ? '（无异常情况）' : ''), { full: true }) +
+        (uc2 > 0 ? verifyItem('未核对（未登记）资产', uncheckedLine, { full: true }) : '') +
+        verifyItem('未登记条码', formatCount(uk2) + ' 种 · 共扫到 ' + formatCount(an2.scanCount) + ' 次；重复识别 ' + formatCount(s.duplicateEvents || 0) + ' 次', { full: true });
     }
     html += '<div class="verify-grid">' +
       verifyItem('签发主体', subjectText) +
       verifyItem('签发时间', timeVal) +
       verifyItem('文档编号', (s && s.docId) || '—') +
       verifyItem('台账', s ? (s.ledger.fileName + (s.ledger.sheetName ? ' · ' + s.ledger.sheetName : '')) : '—') +
-      verifyItem('核对结果', s ? ('已核对 ' + formatCount(s.result.matchedRows) + ' 条 / 共 ' + formatCount(s.ledger.total) + ' 条 · 未核对 ' + formatCount(s.result.unmatchedRows) + ' 条') : '—', { full: true }) +
-      verifyItem('核对方式明细', s ? ('扫码识别（连扫 ' + formatCount(s.sources.cameraEvents) + ' 次 / 拍照 ' + formatCount(s.sources.photoEvents) + ' 次） ' + formatCount(s.sources.scanCodes) + ' 个编号；手动输入 ' + formatCount(s.sources.manualCodes) + ' 个编号 / ' + formatCount(s.sources.manualEvents) + ' 次；手工标记 ' + formatCount(s.sources.toggleCodes) + ' 个编号' + ((s.sources.legacyEvents || 0) > 0 ? '；旧版未区分来源 ' + formatCount(s.sources.legacyEvents) + ' 次' : '')) : '—', { full: true }) +
-      verifyItem('异常条码', s ? (formatCount(s.anomalies.codeCount) + ' 种 · 共扫到 ' + formatCount(s.anomalies.scanCount) + ' 次；重复识别 ' + formatCount(s.duplicateEvents || 0) + ' 次') : '—', { full: true }) +
+      verifyGridHtml +
       verifyItem('经办人', (s && s.operator) || '—') +
       verifyItem('签名算法', res.signatureAlgorithm || '—') +
       verifyItem('证书 SHA-256 指纹', res.certFingerprintGrouped || AssetPdfSign.groupFingerprint(res.certFingerprint), { full: true, mono: true }) +

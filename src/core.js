@@ -5,7 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var APP_VERSION = '1.4.0';
+  var APP_VERSION = '1.4.1';
   var UNDO_LIMIT = 20;
   var indexCache = new WeakMap();
 
@@ -759,6 +759,11 @@
     var scannerSet = {};
     Object.keys(sets.camera).forEach(function (k) { scannerSet[k] = true; });
     Object.keys(sets.photo).forEach(function (k) { scannerSet[k] = true; });
+    var unmatchedCodeSet = {};
+    var ledgerRows = (state && state.ledger && state.ledger.rows) || [];
+    for (var r = 0; r < ledgerRows.length; r++) {
+      if (!state.scans || !state.scans[ledgerRows[r].code]) unmatchedCodeSet[ledgerRows[r].code] = true;
+    }
     return {
       total: stats.total,
       uniqueCodes: stats.uniqueCodes,
@@ -779,21 +784,52 @@
       legacyCodes: Object.keys(sets.legacy).length,
       unknownCodes: stats.unknownCodes,
       unknownScans: stats.unknownScans,
+      unmatchedCodes: Object.keys(unmatchedCodeSet).length,
+      anomalyCount: stats.unmatchedRows + stats.unknownCodes,
       duplicateEvents: duplicateEvents,
       undoCount: stats.undoCount
     };
   }
 
+  // 台账中尚未核对（没有核对登记）的行，按异常情况在证明中列示。
+  function getUncheckedList(state) {
+    if (!state || !state.ledger) return [];
+    var rows = state.ledger.rows || [];
+    var mapping = state.ledger.mapping || {};
+    var scans = state.scans || {};
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (scans[row.code]) continue;
+      var cells = row.cells || [];
+      function cell(col) {
+        return (typeof col === 'number' && col >= 0 && cells[col] != null) ? String(cells[col]) : '';
+      }
+      out.push({
+        code: row.code,
+        name: cell(mapping.name),
+        model: cell(mapping.model),
+        department: cell(mapping.department),
+        location: cell(mapping.location),
+        rowNo: row.rowNo || 0
+      });
+    }
+    return out;
+  }
+
   // 生成可签名的核对证明摘要（写入 PDF 可见内容与 PDF 签名域元数据）。
+  // 未全部核对时同样可签发：未核对（未登记）资产与扫到但台账无此编号的条码都作为异常情况列示。
   function buildAuditPayload(state, meta) {
     meta = meta || {};
     if (!state || !state.ledger) throw new Error('未导入台账，不能生成核对证明');
     var audit = getAuditStats(state);
-    if (!audit.complete) throw new Error('还有 ' + audit.unmatchedRows + ' 条资产未核对，全部完成后才能签发');
+    if (!audit.total) throw new Error('台账为空，不能生成核对证明');
     var issuedAt = typeof meta.issuedAt === 'number' ? meta.issuedAt : Date.now();
     var ledger = state.ledger;
     var allUnknown = getUnknownList(state);
     var listedUnknown = allUnknown.slice(0, 200);
+    var allUnchecked = getUncheckedList(state);
+    var listedUnchecked = allUnchecked.slice(0, 200);
     return {
       schema: 'asset-check-audit/v1',
       docId: meta.docId || '',
@@ -816,7 +852,7 @@
         matchedCodes: audit.matchedCodes,
         unmatchedRows: audit.unmatchedRows,
         completionPct: audit.total ? Math.round(audit.progress * 10000) / 100 : 0,
-        completed: true
+        completed: audit.complete
       },
       sources: {
         scanCodes: audit.scanCodes,
@@ -831,12 +867,19 @@
         legacyEvents: audit.legacyEvents
       },
       anomalies: {
+        totalCount: audit.anomalyCount,
+        uncheckedCount: audit.unmatchedRows,
+        uncheckedCodes: audit.unmatchedCodes,
         codeCount: audit.unknownCodes,
         scanCount: audit.unknownScans,
         list: listedUnknown.map(function (u) {
           return { code: u.code, count: u.count, firstAtText: u.firstAtText, lastAtText: u.lastAtText, format: u.format || '' };
         }),
-        truncated: allUnknown.length > listedUnknown.length
+        truncated: allUnknown.length > listedUnknown.length,
+        uncheckedList: listedUnchecked.map(function (r) {
+          return { code: r.code, name: r.name, model: r.model, department: r.department, location: r.location, rowNo: r.rowNo };
+        }),
+        uncheckedTruncated: allUnchecked.length > listedUnchecked.length
       },
       duplicateEvents: audit.duplicateEvents,
       undoCount: audit.undoCount
@@ -1021,6 +1064,7 @@
     recordCsv: recordCsv,
     getStats: getStats,
     getAuditStats: getAuditStats,
+    getUncheckedList: getUncheckedList,
     buildAuditPayload: buildAuditPayload,
     filterRows: filterRows,
     getUnknownList: getUnknownList,

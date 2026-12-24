@@ -380,7 +380,18 @@ try {
   });
 
   // 1. 桌面端主流程
-  await check('在线签发防篡改 PDF：完成前禁用 → 全部核对完成 → 在线签发 → 验签有效 → 篡改后失败', async () => {
+  function readAuditSummaryFromPdf(pdfBytes) {
+    const text = pdfBytes.toString('latin1');
+    const m = text.match(/\/AuditSummary\s*<([0-9a-fA-F]+)>/);
+    assert(m, 'PDF 应包含 AuditSummary 元数据');
+    const raw = Buffer.from(m[1], 'hex');
+    assert(raw.length > 2 && raw[0] === 0xfe && raw[1] === 0xff, 'AuditSummary 应为 UTF-16BE BOM');
+    const body = Buffer.from(raw.subarray(2));
+    body.swap16();
+    return JSON.parse(body.toString('utf16le'));
+  }
+
+  await check('在线签发防篡改 PDF：未完成核对按异常列示可签发 → 全部核对后再签发 → 验签有效 → 篡改后失败', async () => {
     const signBrowser = await chromium.launch({ executablePath: browserPath, headless: true });
     const context = await signBrowser.newContext({ viewport: { width: 1280, height: 980 }, locale: 'zh-CN', acceptDownloads: true });
     const page = await context.newPage();
@@ -392,36 +403,13 @@ try {
     await page.locator('#workspace').waitFor({ state: 'visible' });
     eq(await page.locator('#statTotal').innerText(), '5');
 
-    // 未核对完成：导出弹窗里签发按钮禁用并提示剩余数量
+    // 1) 一条都没核对时：签发入口可用；弹窗把 5 条未核对列为异常情况
     await page.locator('#btnExport').click();
     await page.locator('#exportModal').waitFor({ state: 'visible' });
     assert(await page.locator('#btnExportSignedPdf').isVisible(), '核对模式下应显示签发 PDF 入口');
-    eq(await page.locator('#btnExportSignedPdf').isDisabled(), true, '未全部核对完成时不能签发');
-    assert((await page.locator('#exportSignHint').innerText()).includes('还剩 5 条未核对'), '应提示未核对数量');
-    await page.locator('#exportModal .modal-foot [data-close]').click();
-
-    // 拍照识别 monitor 两次：首次核对 + 重复扫描
-    await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));
-    await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));
-    eq(await page.locator('#resultCard').getAttribute('data-state'), 'duplicate');
-    // 手动输入两个台账编号 + 一个异常编号
-    await page.locator('#btnManual').click();
-    await page.locator('#manualInput').fill('1003047181\n1003050269\nBAD-2026-001');
-    await page.locator('#manualForm button[type=submit]').click();
-    await page.waitForTimeout(220);
-    // 手工标记剩余两行
-    await page.locator('#ledgerList [data-toggle-code="1003050270"]').click();
-    await page.waitForTimeout(120);
-    await page.locator('#ledgerList [data-toggle-code="1003050271"]').click();
-    await page.waitForTimeout(140);
-    eq(await page.locator('#statMatched').innerText(), '5');
-    eq(await page.locator('#statUnmatched').innerText(), '0');
-    eq(await page.locator('#statUnknown').innerText(), '1');
-
-    await page.locator('#btnExport').click();
-    await page.locator('#exportModal').waitFor({ state: 'visible' });
-    assert(await page.locator('#btnExportSignedPdf').isEnabled(), '全部核对完成后应可签发');
-    assert((await page.locator('#exportSignHint').innerText()).includes('全部已核对'), '应提示全部已核对');
+    eq(await page.locator('#btnExportSignedPdf').isDisabled(), false, '未全部核对完成也可签发');
+    const hint0 = await page.locator('#exportSignHint').innerText();
+    assert(hint0.includes('未完成核对也可签发') && hint0.includes('5 条未核对') && hint0.includes('异常情况'), '应提示未核对资产按异常情况列示：' + hint0);
     await page.locator('#btnExportSignedPdf').click();
     await page.locator('#signModal').waitFor({ state: 'visible' });
     await page.waitForFunction(() => {
@@ -431,8 +419,36 @@ try {
     assert(await page.locator('#signServiceBox').evaluate(el => el.classList.contains('is-ok')), '在线签发服务应可用：' + await page.locator('#signServiceText').innerText());
     const svcText = await page.locator('#signServiceText').innerText();
     assert(svcText.includes('星火智造') && svcText.includes('在线签发服务'), '应显示在线签发主体：' + svcText);
-    const sumText = await page.locator('#signSummary').innerText();
-    assert(sumText.includes('5 / 5') && sumText.includes('1 个编号') && sumText.includes('1 种'), '签发预览应显示分类统计：' + sumText);
+    const sum0 = (await page.locator('#signSummary').innerText()).replace(/\s+/g, ' ');
+    assert(sum0.includes('0 / 5') && sum0.includes('未核对 5 条（按异常情况列示）'), '未核对应显示为异常：' + sum0);
+    assert(sum0.includes('异常情况 5 项') && sum0.includes('未核对 5 条 · 未登记条码 0 种'), '异常情况应包含未核对资产：' + sum0);
+    await page.locator('#signModal .modal-foot [data-close]').click();
+    await page.locator('#signModal').waitFor({ state: 'hidden' });
+
+    // 2) 拍照识别 monitor 两次：首次核对 + 重复扫描；手动输入两个台账编号 + 一个未登记编号
+    await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));
+    await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));
+    eq(await page.locator('#resultCard').getAttribute('data-state'), 'duplicate');
+    await page.locator('#btnManual').click();
+    await page.locator('#manualInput').fill('1003047181\n1003050269\nBAD-2026-001');
+    await page.locator('#manualForm button[type=submit]').click();
+    await page.waitForTimeout(220);
+
+    // 3) 中途部分核对：已核对 3、未核对 2（按异常列示）、未登记条码 1 → 异常情况 3 项，可正常签发
+    eq(await page.locator('#statMatched').innerText(), '3');
+    eq(await page.locator('#statUnmatched').innerText(), '2');
+    eq(await page.locator('#statUnknown').innerText(), '1');
+    await page.locator('#btnExport').click();
+    await page.locator('#exportModal').waitFor({ state: 'visible' });
+    eq(await page.locator('#btnExportSignedPdf').isDisabled(), false, '部分完成核对也可签发');
+    const hintPartial = await page.locator('#exportSignHint').innerText();
+    assert(hintPartial.includes('未完成核对也可签发') && hintPartial.includes('2 条未核对') && hintPartial.includes('按异常情况列示'), '应提示剩余未核对按异常列示：' + hintPartial);
+    await page.locator('#btnExportSignedPdf').click();
+    await page.locator('#signModal').waitFor({ state: 'visible' });
+    await page.waitForFunction(() => document.querySelector('#signServiceBox').classList.contains('is-ok'), null, { timeout: 15000 });
+    const sumPartial = (await page.locator('#signSummary').innerText()).replace(/\s+/g, ' ');
+    assert(sumPartial.includes('3 / 5') && sumPartial.includes('未核对 2 条（按异常情况列示）'), '部分核对预览应显示未核对按异常列示：' + sumPartial);
+    assert(sumPartial.includes('异常情况 3 项') && sumPartial.includes('未核对 2 条 · 未登记条码 1 种（扫 1 次）'), '部分核对预览应统计异常情况：' + sumPartial);
 
     // 经办人为空时提示
     await page.locator('#signOperator').fill('');
@@ -441,37 +457,47 @@ try {
     assert((await page.locator('#signNote').innerText()).includes('经办人'), '未填经办人应提示');
     await page.locator('#signOperator').fill('张老师');
     await page.screenshot({ path: path.join(shotDir, 'sign-modal.png') });
-    const [download] = await Promise.all([
+    const [dlPartial] = await Promise.all([
       page.waitForEvent('download', { timeout: 45000 }),
       page.locator('#btnIssueSignedPdf').click()
     ]);
-    const suggested = download.suggestedFilename();
-    assert(/^资产核对完成证明_\d{8}_\d{4}\.pdf$/.test(suggested), '文件名格式应正确：' + suggested);
-    const pdfPath = path.join(os.tmpdir(), 'asset-signed-' + process.pid + '.pdf');
-    await download.saveAs(pdfPath);
-    const pdfBytes = await fsp.readFile(pdfPath);
-    assert(pdfBytes.length > 30000, 'PDF 应包含完整页面图像，实际大小：' + pdfBytes.length);
-    eq(pdfBytes.subarray(0, 8).toString('latin1'), '%PDF-1.7');
-    const pdfText = pdfBytes.toString('latin1');
-    assert(pdfText.includes('/SubFilter /adbe.pkcs7.detached') && pdfText.includes('/AuditSummary'), 'PDF 应带 PKCS#7 签名域与审计元数据');
+    assert(/^资产核对完成证明_\d{8}_\d{4}\.pdf$/.test(dlPartial.suggestedFilename()), '文件名格式应正确：' + dlPartial.suggestedFilename());
+    const partialPath = path.join(os.tmpdir(), 'asset-signed-partial-' + process.pid + '.pdf');
+    await dlPartial.saveAs(partialPath);
+    const partialBytes = await fsp.readFile(partialPath);
+    assert(partialBytes.length > 30000, '部分核对 PDF 应包含完整页面图像，实际大小：' + partialBytes.length);
+    eq(partialBytes.subarray(0, 8).toString('latin1'), '%PDF-1.7');
+    const partialText = partialBytes.toString('latin1');
+    assert(partialText.includes('/SubFilter /adbe.pkcs7.detached') && partialText.includes('/AuditSummary'), '部分核对 PDF 应带签名域与审计元数据');
+    const partialMeta = readAuditSummaryFromPdf(partialBytes);
+    eq(partialMeta.result.completed, false, '部分核对的证明应标记未全部完成');
+    eq(partialMeta.result.matchedRows, 3); eq(partialMeta.result.unmatchedRows, 2); eq(partialMeta.result.completionPct, 60);
+    eq(partialMeta.anomalies.totalCount, 3); eq(partialMeta.anomalies.uncheckedCount, 2); eq(partialMeta.anomalies.uncheckedCodes, 2);
+    eq(partialMeta.anomalies.codeCount, 1); eq(partialMeta.anomalies.scanCount, 1);
+    eq(partialMeta.anomalies.uncheckedList.map(x => x.code).join(','), '1003050270,1003050271');
+    eq(partialMeta.anomalies.list[0].code, 'BAD-2026-001');
+    eq(partialMeta.operator, '张老师');
     await page.locator('#signModal').waitFor({ state: 'hidden' });
 
-    // 页脚“验证签发 PDF”上传原文件：验签有效并显示统计
-    await page.locator('#verifyPdfInput').setInputFiles(pdfPath);
+    // 页脚“验证签发 PDF”上传部分核对证明：验签有效并列出未核对异常与统计
+    await page.locator('#verifyPdfInput').setInputFiles(partialPath);
     await page.locator('#verifyModal').waitFor({ state: 'visible' });
-    const okText = await page.locator('#verifyBody').innerText();
-    const okNorm = okText.replace(/\s+/g, ' ');
-    assert(okText.includes('数字签名有效') && okText.includes('文件未被篡改'), '原始 PDF 验签应有效：' + okText.slice(0, 160));
-    assert(okText.includes('星火智造') && okText.includes('在线签发服务') && okText.includes('张老师'), '验签结果应显示签发主体与经办人');
-    assert(okNorm.includes('已核对 5 条 / 共 5 条') && okNorm.includes('未核对 0 条'), '验签结果应显示核对数量');
-    assert(okNorm.includes('手动输入 2 个编号 / 2 次') && okNorm.includes('手工标记 2 个编号') && okNorm.includes('异常条码 1 种'), '验签结果应显示手动/手工/异常统计：' + okNorm);
-    assert(okNorm.includes('扫码识别（连扫 0 次 / 拍照 2 次） 1 个编号'), '验签结果应显示扫码/拍照统计：' + okNorm);
+    await page.waitForFunction(() => document.querySelector('#verifyBody').innerText.includes('数字签名有效'), null, { timeout: 12000 });
+    const okPartialRaw = await page.locator('#verifyBody').innerText();
+    const okPartial = okPartialRaw.replace(/\s+/g, ' ');
+    assert(okPartialRaw.includes('数字签名有效') && okPartialRaw.includes('文件未被篡改'), '部分核对 PDF 验签应有效：' + okPartialRaw.slice(0, 160));
+    assert(okPartial.includes('星火智造 / 在线签发服务') && okPartial.includes('张老师'), '验签结果应显示签发主体与经办人');
+    assert(okPartial.includes('已核对 3 条 / 共 5 条 · 未核对 2 条（按异常情况列示）'), '验签结果应显示核对结果与未核对异常：' + okPartial);
+    assert(okPartial.includes('异常情况 共 3 项：未核对（未登记）资产 2 条 + 未登记条码 1 种'), '验签结果应显示异常情况合计：' + okPartial);
+    assert(okPartial.includes('未核对（未登记）资产 2 条（前 2 条：1003050270、1003050271）'), '验签结果应列出未核对资产编号：' + okPartial);
+    assert(okPartial.includes('未登记条码 1 种 · 共扫到 1 次；重复识别 1 次'), '验签结果应显示未登记条码统计：' + okPartial);
+    assert(okPartial.includes('手动输入 2 个编号 / 2 次') && okPartial.includes('手工标记 0 个编号') && okPartial.includes('扫码识别（连扫 0 次 / 拍照 2 次） 1 个编号'), '验签结果应显示来源统计：' + okPartial);
     await page.waitForTimeout(200);
-    await page.screenshot({ path: path.join(shotDir, 'verify-valid.png') });
+    await page.screenshot({ path: path.join(shotDir, 'verify-partial.png') });
     await page.locator('#verifyModal .modal-foot [data-close]').click();
 
-    // 篡改元数据（改一个字符）：验签必须失败
-    const tampered = Buffer.from(pdfBytes);
+    // 篡改元数据（改一个字符）：部分核对证明验签也必须失败；原文件复验仍有效
+    const tampered = Buffer.from(partialBytes);
     const idx = tampered.indexOf(Buffer.from('/AuditId ('));
     assert(idx > 0, '应能定位 PDF 元数据');
     const pos = idx + '/AuditId ('.length + 3;
@@ -484,13 +510,65 @@ try {
     assert(badText.includes('验证失败') && badText.includes('不匹配'), '篡改 PDF 后验签应失败并提示摘要不匹配：' + badText.slice(0, 200));
     await page.waitForTimeout(200);
     await page.screenshot({ path: path.join(shotDir, 'verify-tampered.png') });
-    // 再验证原始文件仍有效
-    await page.locator('#verifyPdfInput').setInputFiles(pdfPath);
+    await page.locator('#verifyPdfInput').setInputFiles(partialPath);
     await page.waitForFunction(() => document.querySelector('#verifyBody').innerText.includes('数字签名有效'), null, { timeout: 12000 });
+    await page.locator('#verifyModal .modal-foot [data-close]').click();
+
+    // 4) 继续手工标记剩余两行完成核对：5/5，异常情况只剩 1 种未登记条码
+    await page.locator('#ledgerList [data-toggle-code="1003050270"]').click();
+    await page.waitForTimeout(120);
+    await page.locator('#ledgerList [data-toggle-code="1003050271"]').click();
+    await page.waitForTimeout(140);
+    eq(await page.locator('#statMatched').innerText(), '5');
+    eq(await page.locator('#statUnmatched').innerText(), '0');
+    eq(await page.locator('#statUnknown').innerText(), '1');
+    await page.locator('#btnExport').click();
+    await page.locator('#exportModal').waitFor({ state: 'visible' });
+    eq(await page.locator('#btnExportSignedPdf').isDisabled(), false, '全部核对完成后可签发');
+    assert((await page.locator('#exportSignHint').innerText()).includes('全部已核对'), '应提示全部已核对');
+    await page.locator('#btnExportSignedPdf').click();
+    await page.locator('#signModal').waitFor({ state: 'visible' });
+    await page.waitForFunction(() => document.querySelector('#signServiceBox').classList.contains('is-ok'), null, { timeout: 15000 });
+    const sumFull = (await page.locator('#signSummary').innerText()).replace(/\s+/g, ' ');
+    assert(sumFull.includes('5 / 5') && sumFull.includes('全部核对完成 · 未核对 0 条'), '全部核对预览应显示 5/5：' + sumFull);
+    assert(sumFull.includes('异常情况 1 项') && sumFull.includes('未核对 0 条 · 未登记条码 1 种'), '全部核对后异常情况应只剩未登记条码：' + sumFull);
+    if (!(await page.locator('#signOperator').inputValue())) await page.locator('#signOperator').fill('张老师');
+    const [dlFull] = await Promise.all([
+      page.waitForEvent('download', { timeout: 45000 }),
+      page.locator('#btnIssueSignedPdf').click()
+    ]);
+    const fullPath = path.join(os.tmpdir(), 'asset-signed-full-' + process.pid + '.pdf');
+    await dlFull.saveAs(fullPath);
+    const fullBytes = await fsp.readFile(fullPath);
+    assert(fullBytes.length > 30000, '完整 PDF 应包含图像，实际大小：' + fullBytes.length);
+    const fullMeta = readAuditSummaryFromPdf(fullBytes);
+    eq(fullMeta.result.completed, true); eq(fullMeta.result.matchedRows, 5); eq(fullMeta.result.unmatchedRows, 0); eq(fullMeta.result.completionPct, 100);
+    eq(fullMeta.anomalies.totalCount, 1); eq(fullMeta.anomalies.uncheckedCount, 0); eq(fullMeta.anomalies.uncheckedList.length, 0);
+    eq(fullMeta.anomalies.codeCount, 1); eq(fullMeta.anomalies.scanCount, 1); eq(fullMeta.duplicateEvents, 1);
+    eq(fullMeta.sources.manualCodes, 2); eq(fullMeta.sources.manualEvents, 2); eq(fullMeta.sources.toggleCodes, 2); eq(fullMeta.sources.toggleEvents, 2);
+    eq(fullMeta.sources.scanCodes, 1); eq(fullMeta.sources.scanEvents, 2); eq(fullMeta.sources.cameraEvents, 0); eq(fullMeta.sources.photoEvents, 2);
+    await page.locator('#signModal').waitFor({ state: 'hidden' });
+
+    await page.locator('#verifyPdfInput').setInputFiles(fullPath);
+    await page.locator('#verifyModal').waitFor({ state: 'visible' });
+    await page.waitForFunction(() => document.querySelector('#verifyBody').innerText.includes('数字签名有效'), null, { timeout: 12000 });
+    const okFullRaw = await page.locator('#verifyBody').innerText();
+    const okFull = okFullRaw.replace(/\s+/g, ' ');
+    assert(okFullRaw.includes('数字签名有效') && okFullRaw.includes('文件未被篡改'), '完整 PDF 验签应有效：' + okFullRaw.slice(0, 160));
+    assert(okFull.includes('星火智造 / 在线签发服务') && okFull.includes('张老师'), '完整 PDF 验签应显示签发主体与经办人');
+    assert(okFull.includes('已核对 5 条 / 共 5 条 · 未核对 0 条（全部核对完成）'), '完整 PDF 验签应显示 5/5：' + okFull);
+    assert(okFull.includes('异常情况 共 1 项：未核对（未登记）资产 0 条 + 未登记条码 1 种'), '完整 PDF 验签应显示异常情况：' + okFull);
+    assert(okFull.includes('未登记条码 1 种 · 共扫到 1 次；重复识别 1 次'), '完整 PDF 验签应显示未登记条码统计：' + okFull);
+    assert(okFull.includes('手动输入 2 个编号 / 2 次') && okFull.includes('手工标记 2 个编号') && okFull.includes('扫码识别（连扫 0 次 / 拍照 2 次） 1 个编号'), '完整 PDF 验签应显示来源统计：' + okFull);
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(shotDir, 'verify-valid.png') });
+    await page.locator('#verifyModal .modal-foot [data-close]').click();
+
     eq(errors.length, 0, '在线签发 / 验签不应有 JS 错误：' + errors.join(' | '));
     await context.close();
     await signBrowser.close();
-    await fsp.rm(pdfPath, { force: true }).catch(() => {});
+    await fsp.rm(partialPath, { force: true }).catch(() => {});
+    await fsp.rm(fullPath, { force: true }).catch(() => {});
     await fsp.rm(tamperPath, { force: true }).catch(() => {});
   });
 

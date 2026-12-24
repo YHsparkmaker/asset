@@ -7,7 +7,7 @@
 - 接口前缀：`/api/`（生产由 nginx `asset.sparkmaker.online` 反向代理，同源 HTTPS）
 - 签名格式：PKCS#7 SignedData（分离式，`adbe.pkcs7.detached`），RSA-2048 / SHA-256
 - 证书主体：`O=星火智造, CN=在线签发服务`（自签名，KeyUsage: digitalSignature, nonRepudiation）
-- 用于：核对全部完成后签发的 PDF 证明（核对数量、手动输入/扫码/手工标记/异常统计、异常清单附录）
+- 用于：导入台账后即可签发的 PDF 证明（核对数量、手动输入/扫码/手工标记/异常统计；未完成核对的资产按异常情况列示并附 “未核对（未登记）资产清单”，同样可正常签发；另有 “未登记条码清单”）
 
 ## 接口
 
