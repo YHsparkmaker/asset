@@ -536,6 +536,45 @@ a { color: var(--primary); }
 .export-copy em { font-style: normal; font-size: 10px; font-weight: 700; color: var(--primary-strong); background: var(--primary-soft); padding: 1px 6px; border-radius: 5px; }
 .export-copy small { font-size: 11.5px; color: var(--muted); line-height: 1.55; }
 .export-arrow { width: 19px; height: 19px; flex: none; color: var(--primary); }
+.export-icon-signed { background: #e7f1fb; color: #1f6aa5; }
+
+/* 在线签发与验签 */
+.sign-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 6px 0 12px; }
+.sign-stat { padding: 9px 10px; border-radius: 11px; background: var(--surface-soft); border: 1px solid var(--line); min-width: 0; }
+.sign-stat span { display: block; font-size: 11px; color: var(--muted); }
+.sign-stat strong { display: block; font-family: var(--mono); font-size: 17px; font-weight: 800; color: var(--ink); margin-top: 1px; }
+.sign-stat small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; line-height: 1.45; overflow-wrap: anywhere; }
+.sign-stat.is-ok strong { color: var(--green, #0c7a5d); }
+.sign-stat.is-warn strong { color: var(--amber, #a96409); }
+.sign-fields { margin-top: 10px; }
+.sign-service { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #f5f9f7; font-size: 12.5px; line-height: 1.65; color: var(--ink-2); }
+.sign-service-dot { width: 8px; height: 8px; border-radius: 50%; background: #b9c8c1; margin-top: 6px; flex: none; }
+.sign-service.is-ok { background: #eff9f4; border-color: #b7ddcd; }
+.sign-service.is-ok .sign-service-dot { background: #17a177; box-shadow: 0 0 0 3px rgba(23,161,119,.14); }
+.sign-service.is-error { background: var(--danger-soft); border-color: #f0bcb4; color: #8f2a20; }
+.sign-service.is-error .sign-service-dot { background: var(--danger); }
+.sign-service b { font-weight: 720; color: var(--ink); }
+.sign-service code { font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; }
+.sign-service small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; overflow-wrap: anywhere; }
+.verify-banner { display: flex; align-items: flex-start; gap: 11px; }
+.verify-banner .v-icon { width: 40px; height: 40px; flex: none; border-radius: 13px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-strong); }
+.verify-banner .v-icon svg { width: 23px; height: 23px; }
+.verify-banner.is-invalid .v-icon { background: var(--danger-soft); color: var(--danger); }
+.verify-banner h4 { margin: 0; font-size: 16.5px; font-weight: 790; color: #0c5f4a; }
+.verify-banner.is-invalid h4 { color: #9a3226; }
+.verify-banner p { margin: 3px 0 0; font-size: 12px; line-height: 1.65; color: var(--muted); }
+.verify-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 9px; margin-top: 12px; }
+.verify-item { padding: 7px 9px; border-radius: 10px; border: 1px solid #e9f0ec; background: rgba(255,255,255,.82); min-width: 0; }
+.verify-item span { display: block; font-size: 10.5px; color: var(--muted); }
+.verify-item strong { display: block; font-size: 12.5px; font-weight: 650; color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
+.verify-item.full { grid-column: 1 / -1; }
+.verify-item.mono strong { font-family: var(--mono); font-size: 10.5px; font-weight: 600; line-height: 1.55; word-break: break-all; }
+.verify-summary { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.verify-summary span { padding: 3px 8px; border-radius: 8px; background: #f0f6f3; border: 1px solid #e4eee8; font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+.verify-summary span b { font-family: var(--mono); color: var(--ink); margin-left: 2px; }
+.verify-note { margin-top: 10px; font-size: 11.5px; line-height: 1.7; color: var(--muted); }
+.verify-note code { font-family: var(--mono); font-size: 10.5px; }
+.verify-reason { margin-top: 10px; padding: 9px 11px; border-radius: 10px; background: #fff3f0; border: 1px solid #f2c7bf; color: #8f2a20; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
 .export-note { margin-top: 12px; font-size: 11.5px; color: var(--muted); line-height: 1.65; }
 
 .manual-error { margin-top: 9px; padding: 8px 10px; border-radius: 10px; background: var(--danger-soft); color: #8e2b20; font-size: 12px; }
@@ -709,6 +748,14 @@ a { color: var(--primary); }
   .top-actions .btn { width: 36px; padding: 0; }
   .scanner-main-actions { grid-template-columns: 1fr; }
   .hero-copy h1 { font-size: 26px; }
+}
+@media (max-width: 640px) {
+  .sign-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .verify-grid { grid-template-columns: 1fr; }
+  #signModal .modal-foot, #verifyModal .modal-foot { flex-wrap: wrap; }
+  #signModal .modal-foot .btn, #verifyModal .modal-foot .btn { flex: 1 1 calc(50% - 6px); }
+  #btnIssueSignedPdf { flex-basis: 100% !important; }
+  .sign-service { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }

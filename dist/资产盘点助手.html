@@ -549,6 +549,45 @@ a { color: var(--primary); }
 .export-copy em { font-style: normal; font-size: 10px; font-weight: 700; color: var(--primary-strong); background: var(--primary-soft); padding: 1px 6px; border-radius: 5px; }
 .export-copy small { font-size: 11.5px; color: var(--muted); line-height: 1.55; }
 .export-arrow { width: 19px; height: 19px; flex: none; color: var(--primary); }
+.export-icon-signed { background: #e7f1fb; color: #1f6aa5; }
+
+/* 在线签发与验签 */
+.sign-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 6px 0 12px; }
+.sign-stat { padding: 9px 10px; border-radius: 11px; background: var(--surface-soft); border: 1px solid var(--line); min-width: 0; }
+.sign-stat span { display: block; font-size: 11px; color: var(--muted); }
+.sign-stat strong { display: block; font-family: var(--mono); font-size: 17px; font-weight: 800; color: var(--ink); margin-top: 1px; }
+.sign-stat small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; line-height: 1.45; overflow-wrap: anywhere; }
+.sign-stat.is-ok strong { color: var(--green, #0c7a5d); }
+.sign-stat.is-warn strong { color: var(--amber, #a96409); }
+.sign-fields { margin-top: 10px; }
+.sign-service { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #f5f9f7; font-size: 12.5px; line-height: 1.65; color: var(--ink-2); }
+.sign-service-dot { width: 8px; height: 8px; border-radius: 50%; background: #b9c8c1; margin-top: 6px; flex: none; }
+.sign-service.is-ok { background: #eff9f4; border-color: #b7ddcd; }
+.sign-service.is-ok .sign-service-dot { background: #17a177; box-shadow: 0 0 0 3px rgba(23,161,119,.14); }
+.sign-service.is-error { background: var(--danger-soft); border-color: #f0bcb4; color: #8f2a20; }
+.sign-service.is-error .sign-service-dot { background: var(--danger); }
+.sign-service b { font-weight: 720; color: var(--ink); }
+.sign-service code { font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; }
+.sign-service small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; overflow-wrap: anywhere; }
+.verify-banner { display: flex; align-items: flex-start; gap: 11px; }
+.verify-banner .v-icon { width: 40px; height: 40px; flex: none; border-radius: 13px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-strong); }
+.verify-banner .v-icon svg { width: 23px; height: 23px; }
+.verify-banner.is-invalid .v-icon { background: var(--danger-soft); color: var(--danger); }
+.verify-banner h4 { margin: 0; font-size: 16.5px; font-weight: 790; color: #0c5f4a; }
+.verify-banner.is-invalid h4 { color: #9a3226; }
+.verify-banner p { margin: 3px 0 0; font-size: 12px; line-height: 1.65; color: var(--muted); }
+.verify-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 9px; margin-top: 12px; }
+.verify-item { padding: 7px 9px; border-radius: 10px; border: 1px solid #e9f0ec; background: rgba(255,255,255,.82); min-width: 0; }
+.verify-item span { display: block; font-size: 10.5px; color: var(--muted); }
+.verify-item strong { display: block; font-size: 12.5px; font-weight: 650; color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
+.verify-item.full { grid-column: 1 / -1; }
+.verify-item.mono strong { font-family: var(--mono); font-size: 10.5px; font-weight: 600; line-height: 1.55; word-break: break-all; }
+.verify-summary { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.verify-summary span { padding: 3px 8px; border-radius: 8px; background: #f0f6f3; border: 1px solid #e4eee8; font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+.verify-summary span b { font-family: var(--mono); color: var(--ink); margin-left: 2px; }
+.verify-note { margin-top: 10px; font-size: 11.5px; line-height: 1.7; color: var(--muted); }
+.verify-note code { font-family: var(--mono); font-size: 10.5px; }
+.verify-reason { margin-top: 10px; padding: 9px 11px; border-radius: 10px; background: #fff3f0; border: 1px solid #f2c7bf; color: #8f2a20; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
 .export-note { margin-top: 12px; font-size: 11.5px; color: var(--muted); line-height: 1.65; }
 
 .manual-error { margin-top: 9px; padding: 8px 10px; border-radius: 10px; background: var(--danger-soft); color: #8e2b20; font-size: 12px; }
@@ -722,6 +761,14 @@ a { color: var(--primary); }
   .top-actions .btn { width: 36px; padding: 0; }
   .scanner-main-actions { grid-template-columns: 1fr; }
   .hero-copy h1 { font-size: 26px; }
+}
+@media (max-width: 640px) {
+  .sign-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .verify-grid { grid-template-columns: 1fr; }
+  #signModal .modal-foot, #verifyModal .modal-foot { flex-wrap: wrap; }
+  #signModal .modal-foot .btn, #verifyModal .modal-foot .btn { flex: 1 1 calc(50% - 6px); }
+  #btnIssueSignedPdf { flex-basis: 100% !important; }
+  .sign-service { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
@@ -944,14 +991,17 @@ a { color: var(--primary); }
   </main>
 
   <footer class="footer">
-    <span>资产盘点助手 v1.3.0</span>
+    <span>资产盘点助手 v1.4.0</span>
     <span class="dot">·</span>
     <button type="button" id="btnHelpFooter" class="link-btn">使用说明</button>
+    <span class="dot">·</span>
+    <button type="button" id="btnVerifyPdf" class="link-btn">验证签发 PDF</button>
     <span class="dot">·</span>
     <span>本地处理，保护学校资产数据</span>
   </footer>
 
   <!-- 隐藏的文件输入 -->
+  <input type="file" id="verifyPdfInput" accept=".pdf,application/pdf" hidden>
   <input type="file" id="ledgerFile" accept=".xlsx,.xls,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden>
   <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
   <input type="file" id="galleryInput" accept="image/*" hidden>
@@ -1055,6 +1105,11 @@ a { color: var(--primary); }
           <span class="export-copy"><strong>完整 Excel 工作簿 <em>推荐</em></strong><small>含“核对汇总、台账核对结果、未核对清单、异常条码”4 个工作表</small></span>
           <svg class="export-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v12m0 0 4.5-4.5M12 16l-4.5-4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
+        <button type="button" class="export-option" id="btnExportSignedPdf" hidden>
+          <span class="export-icon export-icon-signed"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 4.5 6v5.2c0 4.5 3 8.3 7.5 9.8 4.5-1.5 7.5-5.3 7.5-9.8V6L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.6 12.2 2.3 2.3 4.5-4.9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="export-copy"><strong>签发防篡改 PDF 证明 <em>在线签发</em></strong><small id="exportSignHint">全部核对完成后可签发（含核对 / 手动输入 / 异常统计与数字签名）</small></span>
+          <svg class="export-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
         <button type="button" class="export-option" id="btnExportUnknownCsv">
           <span class="export-icon export-icon-amber"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 2.8 19h18.4L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9.5v4.5M12 16.5v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
           <span class="export-copy"><strong>仅异常条码 CSV</strong><small>把扫描到但台账中找不到的编号单独给同事复核</small></span>
@@ -1063,6 +1118,50 @@ a { color: var(--primary); }
         <p class="export-note" id="exportNote">导出不会清空核对记录。换手机或清理浏览器前，建议先导出一份留档。</p>
       </div>
       <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close="exportModal">关闭</button></div>
+    </div>
+  </div>
+
+  <!-- 在线签发防篡改 PDF -->
+  <div class="modal-layer" id="signModal" hidden role="dialog" aria-modal="true" aria-labelledby="signTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3 id="signTitle">签发防篡改 PDF 证明</h3><p>内容在本机生成，数字签名由在线签发服务完成</p></div>
+        <button type="button" class="modal-close" data-close="signModal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="sign-summary" id="signSummary"></div>
+        <div class="form-grid sign-fields">
+          <label class="field field-strong" for="signOperator"><span>经办人 <i>显示在证明上</i></span><input type="text" id="signOperator" maxlength="40" placeholder="例如：张老师" autocomplete="off"></label>
+        </div>
+        <div class="sign-service" id="signServiceBox">
+          <span class="sign-service-dot" aria-hidden="true"></span>
+          <div id="signServiceText">正在连接在线签发服务…</div>
+        </div>
+        <p class="form-help">仅全部核对完成后可签发。证明写明台账总数、已核对数、连扫/拍照/手动输入/手工标记明细、异常条码数量与清单、签发时间与证书指纹等；签发后 PDF 任意内容被修改都会导致验签失败。</p>
+        <div class="import-note" id="signNote"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" id="btnVerifyFromSign">验证已有 PDF</button>
+        <button type="button" class="btn btn-ghost" data-close="signModal">取消</button>
+        <button type="button" class="btn btn-primary" id="btnIssueSignedPdf" disabled>生成并在线签发 PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 验证已签发 PDF -->
+  <div class="modal-layer" id="verifyModal" hidden role="dialog" aria-modal="true" aria-labelledby="verifyTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3 id="verifyTitle">验证已签发 PDF</h3><p>验签仅在本机浏览器完成，PDF 不会上传</p></div>
+        <button type="button" class="modal-close" data-close="verifyModal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="verifyBody"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" id="btnVerifyAnother">验证另一个 PDF</button>
+        <button type="button" class="btn btn-primary" data-close="verifyModal">关闭</button>
+      </div>
     </div>
   </div>
 
@@ -1115,7 +1214,7 @@ a { color: var(--primary); }
       <div class="modal-body help-body">
         <div class="help-step"><span>1</span><div><strong>直接记录，或导入台账核对</strong><p>未导入台账时默认是<b>记录模式</b>：扫码、拍照或手动输入的编号直接记入记录清单，同一编号重复扫描只累计次数，可随时导出 Excel / CSV。点击“导入台账”可选择本地 .xlsx / .xls / .csv，或从<b>内置导入预设</b>载入（内置“高一责任书 12.21”“高二责任书 12.21”“高三责任书 12.21”，支持按年级、班级、办公室等关键词搜索，选择全部区域或单个区域）；导入后切换为核对模式，工具会自动匹配编号、名称、型号、使用人与责任区域。</p></div></div>
         <div class="help-step"><span>2</span><div><strong>扫码核对</strong><p><b>实时连扫：</b>需要 HTTPS 或电脑本机 localhost 访问，开启后把条码放进取景框，同一张标签一直停留只记一次，移开再扫会提示“重复扫描”。<br><b>拍照识别：</b>局域网 HTTP 也能用，点“拍照识别”直接调用系统相机；照片可以略倾斜，工具会自动裁剪放大并做小角度纠偏。<br><b>手动输入：</b>支持一次粘贴多行编号。</p></div></div>
-        <div class="help-step"><span>3</span><div><strong>导出结果</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
+        <div class="help-step"><span>3</span><div><strong>导出结果 / 签发防篡改 PDF</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。<b>全部核对完成后</b>，可在“导出结果”中<b>在线签发防篡改 PDF 证明</b>：写明已核对数、扫码/拍照识别数、手动输入数、手工标记数、异常条码数与清单等，并由服务器端密钥数字签名；任何修改都会导致验签失败。收到 PDF 后，可点击页脚“验证签发 PDF”上传文件验真（验签在本机完成，文件不上传）。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
         <div class="help-tip"><strong>让识别更快更准</strong><ul><li>让条码占画面宽度约一半，手机与标签尽量平行，对焦清晰后再拍。</li><li>避免反光和手指遮挡；光线不足时可用实时连扫右上角的补光灯。</li><li>优先用“拍照识别”或部署到 HTTPS 后使用实时连扫；识别引擎全部内置于本工具，不依赖外网。</li></ul></div>
       </div>
       <div class="modal-foot"><button type="button" class="btn btn-primary" data-close="helpModal">知道了</button></div>
@@ -1172,7 +1271,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var APP_VERSION = '1.3.0';
+  var APP_VERSION = '1.4.0';
   var UNDO_LIMIT = 20;
   var indexCache = new WeakMap();
 
@@ -1594,6 +1693,38 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if (state.undoStack.length > UNDO_LIMIT) state.undoStack.splice(0, state.undoStack.length - UNDO_LIMIT);
   }
 
+  function cloneScanEntry(entry) {
+    if (!entry) return entry;
+    var out = { count: entry.count, firstAt: entry.firstAt, lastAt: entry.lastAt, format: entry.format || '' };
+    if (entry.manual) out.manual = true;
+    if (entry.source) out.source = entry.source;
+    if (entry.sources && typeof entry.sources === 'object') out.sources = Object.assign({}, entry.sources);
+    return out;
+  }
+
+  // 单条已核对记录的来源计数：新记录用 sources；旧版只有 manual 标记或没有来源信息。
+  function normalizeScanSources(entry) {
+    var out = {};
+    if (entry && entry.sources && typeof entry.sources === 'object') {
+      Object.keys(entry.sources).forEach(function (k) {
+        var n = Number(entry.sources[k]) || 0;
+        if (n > 0) out[k] = n;
+      });
+      if (Object.keys(out).length) return out;
+    }
+    var count = entry && entry.count ? entry.count : 1;
+    if (entry && entry.manual) { out['manual-toggle'] = count; return out; }
+    out.legacy = count;
+    return out;
+  }
+
+  function addScanSource(previous, source, isFirst) {
+    var out = isFirst ? {} : normalizeScanSources(previous);
+    var key = source || 'camera';
+    out[key] = (out[key] || 0) + 1;
+    return out;
+  }
+
   function recordScan(state, rawCode, meta) {
     meta = meta || {};
     var code = normalizeCode(rawCode);
@@ -1642,15 +1773,19 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if (matchedRows) {
       var prev = state.scans[code];
       if (prev) {
-        var before = { count: prev.count, firstAt: prev.firstAt, lastAt: prev.lastAt, manual: !!prev.manual, format: prev.format || '' };
-        state.scans[code] = Object.assign({}, before, { count: prev.count + 1, lastAt: now, format: format || prev.format || '' });
+        var before = cloneScanEntry(prev);
+        // 记录每次核对来源（连扫/拍照/手动输入），供签发核对证明时分类统计
+        state.scans[code] = Object.assign({}, before, {
+          count: prev.count + 1, lastAt: now, format: format || prev.format || '',
+          sources: addScanSource(prev, source, false)
+        });
         result = {
           code: code, kind: 'duplicate', count: prev.count + 1, firstAt: prev.firstAt,
           at: now, atText: formatDateTime(now), format: format || prev.format || '', source: source, rowCount: matchedRows.length
         };
         pushUndo(state, { type: 'duplicate', code: code, before: before, prevLastResult: prevLastResult });
       } else {
-        state.scans[code] = { count: 1, firstAt: now, lastAt: now, format: format };
+        state.scans[code] = { count: 1, firstAt: now, lastAt: now, format: format, sources: addScanSource(null, source, true) };
         result = {
           code: code, kind: 'match', count: 1, firstAt: now, at: now, atText: formatDateTime(now),
           format: format, source: source, rowCount: matchedRows.length
@@ -1716,13 +1851,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     now = typeof now === 'number' ? now : Date.now();
     var prevLast = state.lastResult || null;
     if (state.scans[code]) {
-      var before = Object.assign({}, state.scans[code]);
+      var before = cloneScanEntry(state.scans[code]);
       delete state.scans[code];
       pushUndo(state, { type: 'manual-off', code: code, before: before, prevLastResult: prevLast });
       state.lastResult = (prevLast && prevLast.code !== code) ? prevLast : null;
       return { ok: true, checked: false, code: code };
     }
-    state.scans[code] = { count: 1, firstAt: now, lastAt: now, manual: true, format: '' };
+    state.scans[code] = { count: 1, firstAt: now, lastAt: now, manual: true, format: '', sources: { 'manual-toggle': 1 } };
     pushUndo(state, { type: 'manual-on', code: code, prevLastResult: prevLast });
     state.lastResult = {
       code: code, kind: 'match', count: 1, firstAt: now, at: now, atText: formatDateTime(now),
@@ -1735,7 +1870,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var code = normalizeCode(rawCode);
     var rec = state && state.scans ? state.scans[code] : null;
     if (!rec) return { ok: false, message: '没有找到这条记录' };
-    var before = Object.assign({}, rec);
+    var before = cloneScanEntry(rec);
     var prevLast = state.lastResult || null;
     delete state.scans[code];
     pushUndo(state, { type: 'record-delete', code: code, before: before, prevLastResult: prevLast });
@@ -1863,6 +1998,114 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       scanTotal: scanTotal,
       duplicateRowCount: Math.max(0, total - byCode.size),
       undoCount: (state.undoStack || []).length
+    };
+  }
+
+  // 核对证明所需的分来源统计：按编号记录的事件来源（连扫/拍照/手动输入/手工标记）。
+  function getAuditStats(state) {
+    var stats = getStats(state);
+    var scans = (state && state.scans) || {};
+    var codes = Object.keys(scans);
+    var events = { camera: 0, photo: 0, manual: 0, 'manual-toggle': 0, legacy: 0 };
+    var sets = { camera: {}, photo: {}, manual: {}, 'manual-toggle': {}, legacy: {} };
+    var duplicateEvents = 0;
+    for (var i = 0; i < codes.length; i++) {
+      var code = codes[i];
+      var entry = scans[code] || {};
+      var bySource = normalizeScanSources(entry);
+      Object.keys(bySource).forEach(function (key) {
+        var n = bySource[key] || 0;
+        if (n <= 0) return;
+        if (!(key in events)) { events[key] = 0; sets[key] = {}; }
+        events[key] += n;
+        sets[key][code] = true;
+      });
+      duplicateEvents += Math.max(0, (entry.count || 0) - 1);
+    }
+    var scannerSet = {};
+    Object.keys(sets.camera).forEach(function (k) { scannerSet[k] = true; });
+    Object.keys(sets.photo).forEach(function (k) { scannerSet[k] = true; });
+    return {
+      total: stats.total,
+      uniqueCodes: stats.uniqueCodes,
+      matchedRows: stats.matchedRows,
+      matchedCodes: codes.length,
+      unmatchedRows: stats.unmatchedRows,
+      progress: stats.progress,
+      complete: stats.total > 0 && stats.unmatchedRows === 0,
+      cameraEvents: events.camera,
+      photoEvents: events.photo,
+      scanEvents: events.camera + events.photo,
+      scanCodes: Object.keys(scannerSet).length,
+      manualEvents: events.manual,
+      manualCodes: Object.keys(sets.manual).length,
+      toggleEvents: events['manual-toggle'],
+      toggleCodes: Object.keys(sets['manual-toggle']).length,
+      legacyEvents: events.legacy,
+      legacyCodes: Object.keys(sets.legacy).length,
+      unknownCodes: stats.unknownCodes,
+      unknownScans: stats.unknownScans,
+      duplicateEvents: duplicateEvents,
+      undoCount: stats.undoCount
+    };
+  }
+
+  // 生成可签名的核对证明摘要（写入 PDF 可见内容与 PDF 签名域元数据）。
+  function buildAuditPayload(state, meta) {
+    meta = meta || {};
+    if (!state || !state.ledger) throw new Error('未导入台账，不能生成核对证明');
+    var audit = getAuditStats(state);
+    if (!audit.complete) throw new Error('还有 ' + audit.unmatchedRows + ' 条资产未核对，全部完成后才能签发');
+    var issuedAt = typeof meta.issuedAt === 'number' ? meta.issuedAt : Date.now();
+    var ledger = state.ledger;
+    var allUnknown = getUnknownList(state);
+    var listedUnknown = allUnknown.slice(0, 200);
+    return {
+      schema: 'asset-check-audit/v1',
+      docId: meta.docId || '',
+      issuedAt: issuedAt,
+      issuedAtText: formatDateTime(issuedAt),
+      issuer: meta.issuer || '',
+      signingService: meta.signingService || '',
+      operator: meta.operator || '',
+      appVersion: APP_VERSION,
+      ledger: {
+        fileName: ledger.fileName || '未命名台账',
+        sheetName: ledger.sheetName || '',
+        importedAtText: formatDateTime(ledger.importedAt),
+        presetId: ledger.presetId || '',
+        total: audit.total,
+        uniqueCodes: audit.uniqueCodes
+      },
+      result: {
+        matchedRows: audit.matchedRows,
+        matchedCodes: audit.matchedCodes,
+        unmatchedRows: audit.unmatchedRows,
+        completionPct: audit.total ? Math.round(audit.progress * 10000) / 100 : 0,
+        completed: true
+      },
+      sources: {
+        scanCodes: audit.scanCodes,
+        scanEvents: audit.scanEvents,
+        cameraEvents: audit.cameraEvents,
+        photoEvents: audit.photoEvents,
+        manualCodes: audit.manualCodes,
+        manualEvents: audit.manualEvents,
+        toggleCodes: audit.toggleCodes,
+        toggleEvents: audit.toggleEvents,
+        legacyCodes: audit.legacyCodes,
+        legacyEvents: audit.legacyEvents
+      },
+      anomalies: {
+        codeCount: audit.unknownCodes,
+        scanCount: audit.unknownScans,
+        list: listedUnknown.map(function (u) {
+          return { code: u.code, count: u.count, firstAtText: u.firstAtText, lastAtText: u.lastAtText, format: u.format || '' };
+        }),
+        truncated: allUnknown.length > listedUnknown.length
+      },
+      duplicateEvents: audit.duplicateEvents,
+      undoCount: audit.undoCount
     };
   }
 
@@ -2043,6 +2286,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     buildRecordWorkbook: buildRecordWorkbook,
     recordCsv: recordCsv,
     getStats: getStats,
+    getAuditStats: getAuditStats,
+    buildAuditPayload: buildAuditPayload,
     filterRows: filterRows,
     getUnknownList: getUnknownList,
     buildExportData: buildExportData,
@@ -2410,6 +2655,1080 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
 
   </script>
   <script>
+/* 资产盘点助手 · 核对完成证明（Canvas 排版 → JPEG 页 → PDF） */
+(function (global) {
+  'use strict';
+
+  var W = 1240, H = 1754;
+  var C = {
+    ink: '#15251f', ink2: '#42564d', muted: '#7a8a83',
+    primary: '#0e7a5f', primaryDark: '#0a5d48', primarySoft: '#e7f5ef',
+    gold: '#a8843c', goldSoft: '#f7f1e4',
+    line: '#dbe5df', lineSoft: '#e9efe9', paper: '#fffefb', white: '#ffffff',
+    amber: '#a96409', amberSoft: '#fff4df', red: '#b23a2c', redSoft: '#fdece8',
+    green: '#0c7a5d', greenSoft: '#e6f6ef'
+  };
+  var FONT = '"Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif';
+  var MONO = '"Cascadia Mono", "Consolas", "SFMono-Regular", "Menlo", monospace';
+
+  function font(size, weight, mono) { return (weight || 500) + ' ' + size + 'px ' + (mono ? MONO : FONT); }
+  function fmt(n) { return Number(n || 0).toLocaleString('zh-CN'); }
+  function roundRect(ctx, x, y, w, h, r) {
+    var rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+  function fitText(ctx, text, maxWidth) {
+    var s = String(text == null ? '' : text);
+    if (ctx.measureText(s).width <= maxWidth) return s;
+    var ell = '…';
+    while (s.length > 1 && ctx.measureText(s + ell).width > maxWidth) s = s.slice(0, -1);
+    return s + ell;
+  }
+  function text(ctx, str, x, y, opts) {
+    opts = opts || {};
+    ctx.save();
+    ctx.font = font(opts.size || 22, opts.weight || 500, opts.mono);
+    ctx.fillStyle = opts.color || C.ink;
+    ctx.textAlign = opts.align || 'left';
+    ctx.textBaseline = opts.baseline || 'alphabetic';
+    if (opts.maxWidth) {
+      ctx.fillText(fitText(ctx, str, opts.maxWidth), x, y);
+    } else {
+      ctx.fillText(String(str == null ? '' : str), x, y);
+    }
+    ctx.restore();
+  }
+  function line(ctx, x1, y1, x2, y2, color, width) {
+    ctx.save();
+    ctx.strokeStyle = color || C.line;
+    ctx.lineWidth = width || 1;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.restore();
+  }
+  function spacedText(ctx, str, x, y, spacing, opts) {
+    opts = opts || {};
+    ctx.save();
+    ctx.font = font(opts.size || 18, opts.weight || 600, opts.mono);
+    ctx.fillStyle = opts.color || C.gold;
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    var total = 0, chars = String(str).split('');
+    chars.forEach(function (ch) { total += ctx.measureText(ch).width + spacing; });
+    total -= spacing;
+    var cx = opts.align === 'center' ? x - total / 2 : (opts.align === 'right' ? x - total : x);
+    chars.forEach(function (ch) { ctx.fillText(ch, cx, y); cx += ctx.measureText(ch).width + spacing; });
+    ctx.restore();
+  }
+  function brandMark(ctx, x, y, size) {
+    ctx.save();
+    ctx.fillStyle = C.primary;
+    roundRect(ctx, x, y, size, size, size * 0.28); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    var unit = size / 32;
+    [[7, 8, 3, 16], [12, 8, 2, 16], [16, 8, 4, 16], [22, 8, 2, 16], [25, 8, 3, 16]].forEach(function (b) {
+      roundRect(ctx, x + b[0] * unit, y + b[1] * unit, b[2] * unit, b[3] * unit, 1.2 * unit); ctx.fill();
+    });
+    ctx.restore();
+  }
+  function pageFrame(ctx) {
+    ctx.fillStyle = C.paper; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.strokeStyle = '#d6c9ae'; ctx.lineWidth = 3;
+    roundRect(ctx, 42, 42, W - 84, H - 84, 14); ctx.stroke();
+    ctx.strokeStyle = '#ece2cd'; ctx.lineWidth = 1.2;
+    roundRect(ctx, 52, 52, W - 104, H - 104, 10); ctx.stroke();
+    ctx.restore();
+  }
+  function topBar(ctx, payload, rightText) {
+    brandMark(ctx, 96, 78, 38);
+    text(ctx, '资产盘点助手', 146, 95, { size: 21, weight: 760, color: C.ink });
+    text(ctx, '在线电子签发', 146, 117, { size: 14, weight: 600, color: C.muted });
+    text(ctx, rightText, W - 96, 98, { size: 16, weight: 600, color: C.muted, mono: true, align: 'right', maxWidth: 520 });
+    line(ctx, 96, 136, W - 96, 136, C.line, 1.2);
+  }
+  function bottomFooter(ctx, payload, pageNo, totalPages) {
+    line(ctx, 96, 1636, W - 96, 1636, C.line, 1.2);
+    text(ctx, '本证明由资产盘点助手在线签发服务数字签名（PKCS#7 分离签名，RSA-2048 / SHA-256）；正文、统计及元数据被修改后验签将失败。', 96, 1668, { size: 15, color: C.muted, maxWidth: 920 });
+    text(ctx, '证书为平台自签名证书，请通过官方验证入口核对指纹。', 96, 1693, { size: 15, color: C.muted, maxWidth: 920 });
+    text(ctx, payload.docId || '', 96, 1608, { size: 14, weight: 600, color: C.muted, mono: true });
+    text(ctx, '第 ' + pageNo + ' / ' + totalPages + ' 页', W - 96, 1608, { size: 14, weight: 600, color: C.muted, mono: true, align: 'right' });
+  }
+  function sectionTitle(ctx, zh, en, x, y) {
+    ctx.save();
+    ctx.fillStyle = C.primary; roundRect(ctx, x, y - 19, 7, 24, 3); ctx.fill();
+    ctx.restore();
+    text(ctx, zh, x + 18, y, { size: 24, weight: 780, color: C.ink });
+    if (en) spacedText(ctx, en, W - 96, y - 2, 1.6, { size: 13, weight: 600, color: C.gold, align: 'right' });
+  }
+  function labelValue(ctx, label, value, x, y, labelWidth, maxWidth, opts) {
+    opts = opts || {};
+    text(ctx, label, x, y, { size: 17, weight: 600, color: C.muted });
+    text(ctx, value == null || value === '' ? '—' : value, x + labelWidth, y, {
+      size: opts.size || 21, weight: opts.weight || 680, color: opts.color || C.ink, maxWidth: maxWidth, mono: opts.mono
+    });
+  }
+  function drawStar(ctx, cx, cy, spikes, outer, inner) {
+    ctx.save();
+    ctx.beginPath();
+    for (var i = 0; i < spikes * 2; i++) {
+      var r = i % 2 === 0 ? outer : inner;
+      var ang = -Math.PI / 2 + i * Math.PI / spikes;
+      var px = cx + Math.cos(ang) * r, py = cy + Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  function drawArcText(ctx, str, radius, centerAngle, sweep, size, weight) {
+    var chars = Array.from(String(str));
+    if (!chars.length) return;
+    var step = sweep / Math.max(1, chars.length - 1);
+    var start = centerAngle - sweep / 2;
+    ctx.save();
+    ctx.font = font(size, weight || 700);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    chars.forEach(function (ch, i) {
+      var angle = start + step * i;
+      ctx.save();
+      ctx.translate(Math.cos(angle) * radius, Math.sin(angle) * radius);
+      ctx.rotate(angle + Math.PI / 2);
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+  function fitCenteredText(ctx, str, y, maxW, size, weight, mono) {
+    var s = size;
+    ctx.save();
+    ctx.font = font(s, weight, mono);
+    while (ctx.measureText(str).width > maxW && s > 9) { s -= 1; ctx.font = font(s, weight, mono); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(str, 0, y);
+    ctx.restore();
+  }
+  function drawSeal(ctx, cx, cy, r, info, payload) {
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(-0.08);
+    ctx.globalAlpha = 0.86;
+    var red = '#b6372a';
+    ctx.strokeStyle = red; ctx.fillStyle = red;
+    ctx.lineWidth = 5.5; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, r - 10, 0, Math.PI * 2); ctx.stroke();
+    var org = String((info && info.subject && info.subject.org) || payload.issuer || '在线签发服务');
+    var chars = Array.from(org);
+    var arcRadius = r - 24;
+    var sweep = Math.min(2.55, Math.max(1.2, chars.length * 0.215));
+    var orgSize = chars.length > 12 ? 13 : (chars.length <= 6 ? 18 : 15);
+    drawArcText(ctx, org, arcRadius, -Math.PI / 2, sweep, orgSize, 760);
+    drawStar(ctx, 0, -14, 5, r * 0.21, r * 0.085);
+    var cn = String((info && info.subject && info.subject.cn) || payload.signingService || '电子签发专用章');
+    var label = cn.indexOf('章') !== -1 ? cn : (cn + '专用章');
+    fitCenteredText(ctx, label, r * 0.38, r * 1.36, 19, 760);
+    fitCenteredText(ctx, 'ONLINE SIGNING', r * 0.60, r * 1.2, 11, 700, true);
+    fitCenteredText(ctx, (payload.issuedAtText || '').slice(0, 10), r * 0.80, r * 1.02, 12, 600);
+    ctx.restore();
+  }
+  function certFingerprint(info) {
+    if (info && info.certFingerprintGrouped) return info.certFingerprintGrouped;
+    var hex = String((info && info.certFingerprint) || '').toUpperCase();
+    return (hex.match(/.{1,4}/g) || []).join(' ');
+  }
+  function wrapGroups(grouped, groupsPerLine) {
+    var groups = String(grouped || '').split(/\s+/).filter(Boolean);
+    var lines = [];
+    for (var i = 0; i < groups.length; i += groupsPerLine) lines.push(groups.slice(i, i + groupsPerLine).join(' '));
+    return lines;
+  }
+
+  function drawMainPage(ctx, payload, info, totalPages) {
+    pageFrame(ctx);
+    topBar(ctx, payload, '文档编号  ' + payload.docId);
+
+    // 标题区
+    spacedText(ctx, 'ASSET INVENTORY VERIFICATION CERTIFICATE', W / 2, 208, 3.2, { size: 16, weight: 600, color: C.gold, align: 'center' });
+    text(ctx, '固定资产核对完成证明', W / 2, 292, { size: 68, weight: 820, color: C.ink, align: 'center' });
+    // 标题下装饰线
+    line(ctx, W / 2 - 150, 322, W / 2 + 150, 322, C.gold, 2);
+    drawStar(ctx, W / 2, 322, 4, 9, 3.5);
+    ctx.save(); ctx.fillStyle = C.gold; drawStar(ctx, W / 2, 322, 4, 8, 3.2); ctx.restore();
+    text(ctx, '电子签发 · 防篡改 · 可在线验签', W / 2, 366, { size: 23, weight: 600, color: C.primary, align: 'center' });
+    text(ctx, '兹证明本证明所载台账的固定资产已完成全部核对，核对结果与来源统计如下：', W / 2, 414, { size: 22, weight: 500, color: C.ink2, align: 'center' });
+
+    // 基本信息卡
+    var bx = 96, by = 444, bw = W - 192, bh = 196;
+    ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.86)'; roundRect(ctx, bx, by, bw, bh, 20); ctx.fill();
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1.4; roundRect(ctx, bx, by, bw, bh, 20); ctx.stroke(); ctx.restore();
+    var leftX = bx + 32, rightX = bx + 520, labelW = 108;
+    var rowsY = [by + 42, by + 88, by + 134, by + 178];
+    var ledger = payload.ledger || {};
+    var result = payload.result || {};
+    labelValue(ctx, '台账名称', ledger.fileName, leftX, rowsY[0], labelW, 380);
+    labelValue(ctx, '工作表', ledger.sheetName || '—', rightX, rowsY[0], 78, 300);
+    labelValue(ctx, '导入时间', ledger.importedAtText, leftX, rowsY[1], labelW, 370, { mono: false, size: 19 });
+    labelValue(ctx, '签发时间', payload.issuedAtText, rightX, rowsY[1], 78, 330, { size: 19 });
+    labelValue(ctx, '签发主体', (payload.issuer || '') + ' / ' + (payload.signingService || ''), leftX, rowsY[2], labelW, 470, { size: 19 });
+    labelValue(ctx, '经办人', payload.operator || '—', rightX, rowsY[2], 78, 300, { size: 19 });
+    labelValue(ctx, '文档编号', payload.docId, leftX, rowsY[3], labelW, 350, { size: 18, mono: true });
+    labelValue(ctx, '核对状态', '全部已核对（' + (result.completionPct != null ? result.completionPct : 100) + '%）', rightX, rowsY[3], 78, 310, { size: 19, color: C.green });
+
+    // 一、核对结果总览
+    sectionTitle(ctx, '一、核对结果总览', 'VERIFICATION SUMMARY', 96, 706);
+    var tiles = [
+      { label: '台账总数', value: fmt(ledger.total), unit: '条资产', sub: '不重复编号 ' + fmt(ledger.uniqueCodes) + ' 个', color: C.ink, bg: C.white, accent: '#9fb4aa' },
+      { label: '已核对', value: fmt(result.matchedRows), unit: '条', sub: '完成率 ' + (result.completionPct != null ? result.completionPct : 100) + '%', color: C.green, bg: C.greenSoft, accent: C.primary },
+      { label: '未核对', value: fmt(result.unmatchedRows), unit: '条', sub: '全部核对完成', color: C.ink2, bg: C.white, accent: '#9fb4aa' },
+      { label: '异常条码', value: fmt(payload.anomalies ? payload.anomalies.codeCount : 0), unit: '种', sub: (payload.anomalies ? '共扫到 ' + fmt(payload.anomalies.scanCount) + ' 次' : '共扫到 0 次'), color: (payload.anomalies && payload.anomalies.codeCount > 0) ? C.amber : C.ink2, bg: (payload.anomalies && payload.anomalies.codeCount > 0) ? C.amberSoft : C.white, accent: (payload.anomalies && payload.anomalies.codeCount > 0) ? '#dc9a3c' : '#9fb4aa' }
+    ];
+    var tw = (bw - 3 * 16) / 4, ty = 730, th = 152;
+    tiles.forEach(function (t, i) {
+      var tx = 96 + i * (tw + 16);
+      ctx.save(); ctx.fillStyle = t.bg; roundRect(ctx, tx, ty, tw, th, 18); ctx.fill();
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1.3; roundRect(ctx, tx, ty, tw, th, 18); ctx.stroke();
+      ctx.fillStyle = t.accent; roundRect(ctx, tx + 22, ty + 18, 28, 5, 2.5); ctx.fill(); ctx.restore();
+      text(ctx, t.label, tx + 22, ty + 51, { size: 19, weight: 650, color: C.ink2 });
+      text(ctx, t.value, tx + 22, ty + 108, { size: 52, weight: 820, color: t.color });
+      var vw = ctx.measureText ? (function () { ctx.save(); ctx.font = font(52, 820); var w = ctx.measureText(t.value).width; ctx.restore(); return w; })() : 0;
+      text(ctx, t.unit, tx + 22 + vw + 8, ty + 106, { size: 17, weight: 600, color: C.muted });
+      text(ctx, t.sub, tx + 22, ty + 136, { size: 15, weight: 550, color: C.muted, maxWidth: tw - 44 });
+    });
+
+    // 二、核对方式与来源明细
+    sectionTitle(ctx, '二、核对方式与来源明细', 'METHOD BREAKDOWN', 96, 938);
+    var tx0 = 96, twt = bw, tableTop = 962;
+    var src = payload.sources || {};
+    var rows = [
+      { label: '摄像头 / 拍照识别扫码', codes: src.scanCodes || 0, events: src.scanEvents || 0, note: '连扫 ' + fmt(src.cameraEvents || 0) + ' 次 · 拍照/相册 ' + fmt(src.photoEvents || 0) + ' 次' },
+      { label: '手动输入编号', codes: src.manualCodes || 0, events: src.manualEvents || 0, note: '手动输入或粘贴编号后核对' },
+      { label: '手工标记', codes: src.toggleCodes || 0, events: src.toggleEvents || 0, note: '无条码资产人工确认' }
+    ];
+    if ((src.legacyEvents || 0) > 0) {
+      rows.push({ label: '旧版记录（未区分来源）', codes: src.legacyCodes || 0, events: src.legacyEvents || 0, note: '升级前产生的核对记录' });
+    }
+    rows.push({ label: '异常条码（未匹配台账）', codes: payload.anomalies ? payload.anomalies.codeCount : 0, events: payload.anomalies ? payload.anomalies.scanCount : 0, note: '台账中不存在的编号，不计入已核对', warn: true });
+    var colX = [tx0 + 24, tx0 + 388, tx0 + 548, tx0 + 688];
+    var headH = 42, rowH = 44;
+    var tableH = headH + rows.length * rowH + 8;
+    ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.9)'; roundRect(ctx, tx0, tableTop, twt, tableH, 16); ctx.fill();
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1.3; roundRect(ctx, tx0, tableTop, twt, tableH, 16); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.fillStyle = '#f2f7f4'; roundRect(ctx, tx0 + 1, tableTop + 1, twt - 2, headH, 15); ctx.fill(); ctx.restore();
+    line(ctx, tx0, tableTop + headH, tx0 + twt, tableTop + headH, C.line, 1.2);
+    var hy = tableTop + 28;
+    text(ctx, '核对方式', colX[0], hy, { size: 16, weight: 700, color: C.ink2 });
+    text(ctx, '涉及编号数', colX[1] + 50, hy, { size: 16, weight: 700, color: C.ink2, align: 'right' });
+    text(ctx, '操作次数', colX[2] + 50, hy, { size: 16, weight: 700, color: C.ink2, align: 'right' });
+    text(ctx, '说明', colX[3], hy, { size: 16, weight: 700, color: C.ink2 });
+    rows.forEach(function (r, i) {
+      var ry = tableTop + headH + i * rowH;
+      if (i > 0) line(ctx, tx0 + 18, ry, tx0 + twt - 18, ry, C.lineSoft, 1);
+      var base = ry + 29;
+      var warn = r.warn && r.codes > 0;
+      text(ctx, r.label, colX[0], base, { size: 18, weight: 650, color: warn ? C.amber : C.ink });
+      text(ctx, fmt(r.codes), colX[1] + 50, base, { size: 20, weight: 760, color: warn ? C.amber : C.ink, align: 'right', mono: true });
+      text(ctx, fmt(r.events), colX[2] + 50, base, { size: 20, weight: 760, color: warn ? C.amber : C.ink, align: 'right', mono: true });
+      text(ctx, r.note, colX[3], base, { size: 16, weight: 500, color: C.muted, maxWidth: tx0 + twt - colX[3] - 22 });
+    });
+    var noteY = tableTop + tableH + 26;
+    var dupText = (payload.duplicateEvents || 0) > 0
+      ? '同一编号重复识别 ' + fmt(payload.duplicateEvents) + ' 次，只累计次数，不重复计入已核对。'
+      : '核对过程中未发生重复识别。';
+    text(ctx, '注：' + dupText + '异常条码单独列示，不计入已核对资产。', tx0 + 4, noteY, { size: 15, weight: 500, color: C.muted, maxWidth: bw - 8 });
+
+    // 三、数字签名与验签（随明细表行数自适应，旧版记录多一行时压缩间距）
+    var sigTop = tableTop + tableH + (rows.length > 4 ? 56 : 74);
+    // 分隔装饰线
+    line(ctx, 96, sigTop - 22, W - 96, sigTop - 22, C.line, 1.2);
+    sectionTitle(ctx, '三、数字签名与在线验签', 'DIGITAL SIGNATURE', 96, sigTop + 8);
+
+    var sx = 112, sy = sigTop + 56;
+    text(ctx, '签名算法', sx, sy, { size: 16, weight: 600, color: C.muted });
+    text(ctx, 'RSA-2048 / SHA-256 · PKCS#7 分离签名（adbe.pkcs7.detached）', sx + 108, sy, { size: 17, weight: 620, color: C.ink, maxWidth: 610 });
+    sy += 34;
+    text(ctx, '签发服务', sx, sy, { size: 16, weight: 600, color: C.muted });
+    text(ctx, (payload.issuer || '') + ' / ' + (payload.signingService || ''), sx + 108, sy, { size: 17, weight: 650, color: C.ink });
+    sy += 34;
+    text(ctx, '证书指纹', sx, sy, { size: 16, weight: 600, color: C.muted });
+    var fpLines = wrapGroups(certFingerprint(info), 8);
+    fpLines.forEach(function (ln, i) {
+      text(ctx, ln, sx + 108, sy + i * 25, { size: 15, weight: 600, color: C.ink2, mono: true });
+    });
+    sy += fpLines.length * 25 + 8;
+    text(ctx, '验签方式', sx, sy, { size: 16, weight: 600, color: C.muted });
+    text(ctx, '打开 https://asset.sparkmaker.online/ → 页脚「验证签发 PDF」上传本文件', sx + 108, sy, { size: 15, weight: 550, color: C.ink2, maxWidth: 620 });
+    sy += 24;
+    text(ctx, '验签只依赖文件内嵌证书公钥，可确认内容与签名一致、未被修改。', sx + 108, sy, { size: 15, weight: 500, color: C.muted, maxWidth: 620 });
+
+    // 红色电子签发章
+    drawSeal(ctx, 1004, sigTop + 116, 88, info, payload);
+
+    // 声明条
+    var decY = 1522;
+    ctx.save(); ctx.fillStyle = '#f6faf7'; roundRect(ctx, 96, decY, bw, 68, 14); ctx.fill();
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1.2; roundRect(ctx, 96, decY, bw, 68, 14); ctx.stroke(); ctx.restore();
+    text(ctx, '本证明签发后内容不可篡改。任何对正文、统计数字、图像、元数据或签名域的修改，都会导致验签失败。', 120, decY + 32, { size: 17, weight: 650, color: C.ink2, maxWidth: bw - 48 });
+    text(ctx, '请保留原始 PDF 文件；需要核对真伪时，使用本工具「验证签发 PDF」并核对签发主体与证书指纹。', 120, decY + 56, { size: 15, weight: 500, color: C.muted, maxWidth: bw - 48 });
+
+    bottomFooter(ctx, payload, 1, totalPages);
+  }
+
+  function drawAppendixPage(ctx, payload, info, items, startNo, pageNo, totalPages) {
+    pageFrame(ctx);
+    topBar(ctx, payload, '文档编号  ' + payload.docId + '  ·  附录');
+    spacedText(ctx, 'APPENDIX · ANOMALY BARCODE LIST', 96, 204, 2.4, { size: 14, weight: 600, color: C.gold });
+    text(ctx, '附录：异常条码清单', 96, 262, { size: 44, weight: 800, color: C.ink });
+    var anoms = payload.anomalies || {};
+    text(ctx, '共 ' + fmt(anoms.codeCount || 0) + ' 种异常条码，累计扫到 ' + fmt(anoms.scanCount || 0) + ' 次；以下列出 ' + fmt((anoms.list || []).length) + ' 种' + (anoms.truncated ? '（仅列前 200 种，完整清单请导出异常 CSV）' : ''), 96, 302, { size: 18, weight: 500, color: C.ink2, maxWidth: W - 192 });
+
+    var tx = 96, ty = 332, tw = W - 192;
+    var cols = [
+      { key: 'no', title: '序号', x: 26, align: 'left', width: 70, mono: true },
+      { key: 'code', title: '异常编号', x: 118, align: 'left', width: 330, mono: true },
+      { key: 'count', title: '扫码次数', x: 560, align: 'right', width: 120, mono: true },
+      { key: 'first', title: '首次扫码时间', x: 610, align: 'left', width: 210 },
+      { key: 'last', title: '最近扫码时间', x: 838, align: 'left', width: 210 },
+      { key: 'format', title: '条码类型', x: 1034, align: 'left', width: 100 }
+    ];
+    var rowH = 42, headH = 44;
+    var tableH = headH + items.length * rowH + 12;
+    ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.92)'; roundRect(ctx, tx, ty, tw, tableH, 16); ctx.fill();
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1.3; roundRect(ctx, tx, ty, tw, tableH, 16); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.fillStyle = '#f2f7f4'; roundRect(ctx, tx + 1, ty + 1, tw - 2, headH, 15); ctx.fill(); ctx.restore();
+    line(ctx, tx, ty + headH, tx + tw, ty + headH, C.line, 1.2);
+    cols.forEach(function (c) {
+      if (c.align === 'right') text(ctx, c.title, tx + c.x, ty + 29, { size: 15, weight: 700, color: C.ink2, align: 'right' });
+      else text(ctx, c.title, tx + c.x, ty + 29, { size: 15, weight: 700, color: C.ink2 });
+    });
+    items.forEach(function (it, i) {
+      var ry = ty + headH + i * rowH;
+      if (i > 0) line(ctx, tx + 16, ry, tx + tw - 16, ry, C.lineSoft, 1);
+      var base = ry + 28;
+      if (i % 2 === 1) { ctx.save(); ctx.fillStyle = 'rgba(244,248,246,.6)'; ctx.fillRect(tx + 2, ry, tw - 4, rowH); ctx.restore(); }
+      text(ctx, String(startNo + i), tx + cols[0].x, base, { size: 15, weight: 600, color: C.muted, mono: true });
+      text(ctx, it.code, tx + cols[1].x, base, { size: 17, weight: 700, color: C.ink, mono: true, maxWidth: cols[1].width });
+      text(ctx, fmt(it.count), tx + cols[2].x, base, { size: 17, weight: 750, color: C.amber, align: 'right', mono: true });
+      text(ctx, it.firstAtText || '—', tx + cols[3].x, base, { size: 15, weight: 500, color: C.ink2, mono: true, maxWidth: cols[3].width });
+      text(ctx, it.lastAtText || '—', tx + cols[4].x, base, { size: 15, weight: 500, color: C.ink2, mono: true, maxWidth: cols[4].width });
+      text(ctx, it.format || '—', tx + cols[5].x, base, { size: 15, weight: 500, color: C.ink2, maxWidth: cols[5].width });
+    });
+    bottomFooter(ctx, payload, pageNo, totalPages);
+  }
+
+  function canvasToJpeg(canvas, quality) {
+    return new Promise(function (resolve, reject) {
+      canvas.toBlob(function (blob) {
+        if (!blob) { reject(new Error('证明图像生成失败')); return; }
+        blob.arrayBuffer().then(function (buf) { resolve(new Uint8Array(buf)); }).catch(reject);
+      }, 'image/jpeg', quality || 0.9);
+    });
+  }
+
+  async function renderPages(payload, info) {
+    info = info || {};
+    var anomalies = (payload.anomalies && payload.anomalies.list) || [];
+    var perPage = 26;
+    var appendixPages = anomalies.length ? Math.ceil(anomalies.length / perPage) : 0;
+    var totalPages = 1 + appendixPages;
+    var pages = [];
+    var canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('当前浏览器不支持 Canvas 绘图，无法生成证明');
+    drawMainPage(ctx, payload, info, totalPages);
+    pages.push({ jpeg: await canvasToJpeg(canvas), width: W, height: H });
+    for (var a = 0; a < appendixPages; a++) {
+      var slice = anomalies.slice(a * perPage, (a + 1) * perPage);
+      canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      ctx = canvas.getContext('2d');
+      drawAppendixPage(ctx, payload, info, slice, a * perPage + 1, 2 + a, totalPages);
+      pages.push({ jpeg: await canvasToJpeg(canvas), width: W, height: H });
+    }
+    return pages;
+  }
+
+  global.AssetReport = {
+    renderPages: renderPages,
+    PAGE_WIDTH: W,
+    PAGE_HEIGHT: H
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+  </script>
+  <script>
+/* 在线签发 · PDF 数字签名与验签（PKCS#7 分离签名，adbe.pkcs7.detached）
+ * 私钥只保存在服务器端；页面通过 /api/signing-info 与 /api/sign 获取签名。
+ * 本文件只负责：构造带签名域的 PDF、计算待签摘要、嵌入 CMS、校验签名与内容完整性。
+ */
+(function (global) {
+  'use strict';
+
+  var subtle = global.crypto && global.crypto.subtle;
+  var enc = new TextEncoder();
+  var dec = new TextDecoder();
+
+  var OIDS = {
+    sha256: '2.16.840.1.101.3.4.2.1',
+    sha256WithRSA: '1.2.840.113549.1.1.11',
+    rsaEncryption: '1.2.840.113549.1.1.1',
+    data: '1.2.840.113549.1.7.1',
+    signedData: '1.2.840.113549.1.7.2',
+    contentType: '1.2.840.113549.1.9.3',
+    messageDigest: '1.2.840.113549.1.9.4',
+    signingTime: '1.2.840.113549.1.9.5'
+  };
+  var NAME_ATTR = {
+    '2.5.4.3': 'cn',
+    '2.5.4.6': 'c',
+    '2.5.4.7': 'l',
+    '2.5.4.8': 'st',
+    '2.5.4.10': 'org',
+    '2.5.4.11': 'ou'
+  };
+
+  function concatBytes() {
+    var parts = arguments, total = 0, i;
+    for (i = 0; i < parts.length; i++) total += parts[i].length;
+    var out = new Uint8Array(total), off = 0;
+    for (i = 0; i < parts.length; i++) { out.set(parts[i], off); off += parts[i].length; }
+    return out;
+  }
+  function ascii(str) {
+    var out = new Uint8Array(str.length);
+    for (var i = 0; i < str.length; i++) out[i] = str.charCodeAt(i) & 0xff;
+    return out;
+  }
+  function utf16beBytes(str) {
+    var out = new Uint8Array(str.length * 2);
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      out[i * 2] = (c >> 8) & 0xff; out[i * 2 + 1] = c & 0xff;
+    }
+    return out;
+  }
+  function bytesToHex(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+    return s.toUpperCase();
+  }
+  function hexToBytes(hex) {
+    hex = String(hex || '').replace(/\s+/g, '');
+    if (hex.length % 2) throw new Error('十六进制数据长度异常');
+    var out = new Uint8Array(hex.length / 2);
+    for (var i = 0; i < out.length; i++) {
+      var b = parseInt(hex.substr(i * 2, 2), 16);
+      if (isNaN(b)) throw new Error('十六进制数据格式异常');
+      out[i] = b;
+    }
+    return out;
+  }
+  function groupFingerprint(hex) {
+    return (String(hex || '').toUpperCase().match(/.{1,4}/g) || []).join(' ');
+  }
+  function bytesToBase64(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return global.btoa(s);
+  }
+  function base64ToBytes(b64) {
+    var bin = global.atob(String(b64 || ''));
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function bytesToBinaryString(bytes) {
+    var chunks = [], step = 0x8000;
+    for (var i = 0; i < bytes.length; i += step) {
+      chunks.push(String.fromCharCode.apply(null, bytes.subarray(i, Math.min(bytes.length, i + step))));
+    }
+    return chunks.join('');
+  }
+  function indexOfAscii(bytes, text) {
+    var pat = ascii(text), limit = bytes.length - pat.length;
+    outer: for (var i = 0; i <= limit; i++) {
+      for (var j = 0; j < pat.length; j++) if (bytes[i + j] !== pat[j]) continue outer;
+      return i;
+    }
+    return -1;
+  }
+
+  /* ---------------- DER 解析 ---------------- */
+  function parseTlv(buf, offset, limit) {
+    var start = offset;
+    if (offset >= limit) throw new Error('DER 数据意外结束');
+    var tag = buf[offset++];
+    if (offset >= limit) throw new Error('DER 长度缺失');
+    var l = buf[offset++];
+    if (l & 0x80) {
+      var n = l & 0x7f;
+      if (n === 0 || n > 4) throw new Error('不支持的 DER 长度编码');
+      l = 0;
+      for (var i = 0; i < n; i++) {
+        if (offset >= limit) throw new Error('DER 长度截断');
+        l = l * 256 + buf[offset++];
+      }
+    }
+    if (offset + l > limit) throw new Error('DER 内容长度越界');
+    return { tag: tag, start: start, contentStart: offset, end: offset + l, len: l };
+  }
+  function children(buf, tlv) {
+    var out = [], pos = tlv.contentStart;
+    while (pos < tlv.end) {
+      var child = parseTlv(buf, pos, tlv.end);
+      out.push(child);
+      pos = child.end;
+    }
+    return out;
+  }
+  function oidContent(str) {
+    var arcs = str.split('.').map(Number);
+    var bytes = [arcs[0] * 40 + arcs[1]];
+    for (var i = 2; i < arcs.length; i++) {
+      var v = arcs[i];
+      if (v < 128) { bytes.push(v); continue; }
+      var group = [v & 0x7f];
+      v = Math.floor(v / 128);
+      while (v > 0) { group.unshift((v & 0x7f) | 0x80); v = Math.floor(v / 128); }
+      for (var j = 0; j < group.length; j++) bytes.push(group[j]);
+    }
+    return new Uint8Array(bytes);
+  }
+  function oidText(content) {
+    var arcs = [], v = 0, first = true;
+    for (var i = 0; i < content.length; i++) {
+      v = v * 128 + (content[i] & 0x7f);
+      if (!(content[i] & 0x80)) {
+        if (first) { arcs.push(Math.floor(v / 40), v % 40); first = false; }
+        else arcs.push(v);
+        v = 0;
+      }
+    }
+    return arcs.join('.');
+  }
+  function rawOf(buf, tlv) { return buf.subarray(tlv.start, tlv.end); }
+  function contentOf(buf, tlv) { return buf.subarray(tlv.contentStart, tlv.end); }
+  function equalBytes(a, b) {
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+  function stripLeadingZeros(bytes) {
+    var i = 0;
+    while (i < bytes.length - 1 && bytes[i] === 0) i++;
+    return bytes.subarray(i);
+  }
+  function decodeDirectoryString(tag, content) {
+    if (tag === 0x0c || tag === 0x13 || tag === 0x16 || tag === 0x1a) {
+      try { return dec.decode(content); } catch (e) { return ''; }
+    }
+    if (tag === 0x0e) { // BMPString
+      try { return new TextDecoder('utf-16be').decode(content); } catch (e) { return ''; }
+    }
+    if (tag === 0x1c) { // UniversalString
+      var s = '';
+      for (var i = 0; i + 3 < content.length; i += 4) {
+        var cp = ((content[i] << 24) | (content[i + 1] << 16) | (content[i + 2] << 8) | content[i + 3]) >>> 0;
+        s += String.fromCodePoint(cp);
+      }
+      return s;
+    }
+    if (tag === 0x14) { // TeletexString/T61
+      var t = '';
+      for (var j = 0; j < content.length; j++) t += String.fromCharCode(content[j]);
+      return t;
+    }
+    return '';
+  }
+  function parseName(buf, tlv) {
+    var result = { raw: rawOf(buf, tlv).slice(), text: '' };
+    var parts = [];
+    var rdns = children(buf, tlv);
+    for (var i = 0; i < rdns.length; i++) {
+      var attrs = children(buf, rdns[i]);
+      for (var j = 0; j < attrs.length; j++) {
+        var kv = children(buf, attrs[j]);
+        if (kv.length < 2 || kv[0].tag !== 0x06) continue;
+        var key = oidText(contentOf(buf, kv[0]));
+        var name = NAME_ATTR[key];
+        var val = decodeDirectoryString(kv[1].tag, contentOf(buf, kv[1]));
+        if (name) result[name] = val;
+        parts.push((name ? name.toUpperCase() : key) + '=' + val);
+      }
+    }
+    result.text = parts.join(', ');
+    return result;
+  }
+  function parseDerTime(buf, tlv) {
+    var s = dec.decode(contentOf(buf, tlv));
+    var m = s.match(/^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?Z$/);
+    if (tlv.tag === 0x17 && m) {
+      var yy = Number(m[1]);
+      var year = yy >= 50 ? 1900 + yy : 2000 + yy;
+      return new Date(Date.UTC(year, Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0)));
+    }
+    var g = s.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?Z$/);
+    if (tlv.tag === 0x18 && g) {
+      return new Date(Date.UTC(Number(g[1]), Number(g[2]) - 1, Number(g[3]), Number(g[4]), Number(g[5]), Number(g[6] || 0)));
+    }
+    return null;
+  }
+  function parseCertificate(certDer) {
+    var cert = parseTlv(certDer, 0, certDer.length);
+    if (cert.tag !== 0x30) throw new Error('证书格式异常');
+    var top = children(certDer, cert);
+    if (top.length < 3) throw new Error('证书结构不完整');
+    var tbs = top[0];
+    if (tbs.tag !== 0x30) throw new Error('证书 TBSCertificate 异常');
+    var t = children(certDer, tbs);
+    var idx = 0;
+    if (t[idx] && t[idx].tag === 0xA0) idx++; // version
+    var serial = t[idx++];
+    var tbsSigAlg = t[idx++];
+    var issuerTlv = t[idx++];
+    var validityTlv = t[idx++];
+    var subjectTlv = t[idx++];
+    var spkiTlv = t[idx++];
+    if (!serial || serial.tag !== 0x02 || !issuerTlv || !validityTlv || !subjectTlv || !spkiTlv || spkiTlv.tag !== 0x30) {
+      throw new Error('证书字段不完整');
+    }
+    var validityKids = children(certDer, validityTlv);
+    return {
+      der: certDer.slice(),
+      tbsDer: rawOf(certDer, tbs).slice(),
+      serialDer: rawOf(certDer, serial).slice(),
+      serialValue: stripLeadingZeros(contentOf(certDer, serial)).slice(),
+      issuerDer: rawOf(certDer, issuerTlv).slice(),
+      issuer: parseName(certDer, issuerTlv),
+      subjectDer: rawOf(certDer, subjectTlv).slice(),
+      subject: parseName(certDer, subjectTlv),
+      validityDer: rawOf(certDer, validityTlv).slice(),
+      notBefore: validityKids[0] ? parseDerTime(certDer, validityKids[0]) : null,
+      notAfter: validityKids[1] ? parseDerTime(certDer, validityKids[1]) : null,
+      spkiDer: rawOf(certDer, spkiTlv).slice()
+    };
+  }
+
+  /* ---------------- 在线签发接口 ---------------- */
+  function apiUrl(path) {
+    var base = global.ASSET_SIGN_API_BASE || '';
+    var clean = String(path).replace(/^\/+/, '');
+    if (base) return String(base).replace(/\/+$/, '') + '/' + clean;
+    var docBase = (global.document && global.document.baseURI) || global.location.href;
+    return new global.URL(clean, docBase).href;
+  }
+  async function getSigningInfo() {
+    if (!subtle) throw new Error('当前页面不是安全上下文，无法使用在线签发');
+    var resp;
+    try {
+      resp = await global.fetch(apiUrl('api/signing-info'), { cache: 'no-store' });
+    } catch (e) {
+      throw new Error('无法连接在线签发服务，请检查网络后重试');
+    }
+    var data = null;
+    try { data = await resp.json(); } catch (e) {}
+    if (!resp.ok || !data || !data.ok) {
+      throw new Error((data && data.message) || ('在线签发服务暂不可用（HTTP ' + resp.status + '）'));
+    }
+    if (!data.cmsLength || !data.subject || !data.certFingerprint) throw new Error('在线签发服务返回的信息不完整');
+    return data;
+  }
+  async function requestSignature(digestBytes, issuedAt) {
+    var resp;
+    try {
+      resp = await global.fetch(apiUrl('api/sign'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ digest: bytesToBase64(digestBytes), issuedAt: issuedAt })
+      });
+    } catch (e) {
+      throw new Error('无法连接在线签发服务，请检查网络后重试');
+    }
+    var data = null;
+    try { data = await resp.json(); } catch (e) {}
+    if (!resp.ok || !data || !data.ok) {
+      throw new Error((data && data.message) || ('在线签发失败（HTTP ' + resp.status + '）'));
+    }
+    if (!data.cms) throw new Error('在线签发服务未返回签名数据');
+    return data;
+  }
+
+  /* ---------------- PDF 生成（留出 CMS 签名位） ---------------- */
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function pdfDate(ms) {
+    var d = new Date(ms);
+    var off = -d.getTimezoneOffset();
+    var sign = off >= 0 ? '+' : '-';
+    off = Math.abs(off);
+    return 'D:' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) +
+      pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()) +
+      sign + pad2(Math.floor(off / 60)) + "'" + pad2(off % 60) + "'";
+  }
+  function pdfHexText(str) {
+    return '<FEFF' + bytesToHex(utf16beBytes(String(str == null ? '' : str))) + '>';
+  }
+  function escapeLiteral(str) {
+    return String(str == null ? '' : str).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  }
+  function paddedNum(n, width) {
+    var s = String(n);
+    while (s.length < width) s = ' ' + s;
+    return s;
+  }
+
+  async function preparePdf(options) {
+    var pages = options && options.pages;
+    var info = (options && options.info) || {};
+    var payload = (options && options.payload) || {};
+    if (!Array.isArray(pages) || !pages.length) throw new Error('报告没有页面');
+    var cmsLength = info.cmsLength;
+    if (!(cmsLength > 0)) throw new Error('缺少在线签发参数（cmsLength）');
+    var issuedAt = payload.issuedAt || Date.now();
+    var docId = String(payload.docId || '');
+    if (!/^[A-Za-z0-9._-]+$/.test(docId)) throw new Error('文档编号格式异常');
+
+    var N = pages.length;
+    var pageBase = 4;
+    var acroFormObj = 4 + N * 3;
+    var annotObj = acroFormObj + 1;
+    var sigObj = acroFormObj + 2;
+    var totalObjs = sigObj;
+    var placeholder = '<' + new Array(cmsLength * 2 + 1).join('0') + '>';
+    var brPlaceholder = '[0 0000000000 0000000000 0000000000]';
+
+    var chunks = [], length = 0, offsets = {};
+    function push(bytes) { chunks.push(bytes); length += bytes.length; }
+    function pushAscii(text) { push(ascii(text)); }
+    function startObj(num) { offsets[num] = length; pushAscii(num + ' 0 obj\n'); }
+    function endObj() { pushAscii('\nendobj\n'); }
+
+    push(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+
+    startObj(1);
+    pushAscii('<< /Type /Catalog /Pages 2 0 R /AcroForm ' + acroFormObj + ' 0 R >>');
+    endObj();
+
+    var kids = [];
+    for (var i = 0; i < N; i++) kids.push((pageBase + i * 3) + ' 0 R');
+    startObj(2);
+    pushAscii('<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + N + ' >>');
+    endObj();
+
+    var title = '固定资产盘点核对完成证明 · ' + docId;
+    var author = (info.subject && (info.subject.org || info.subject.cn)) || payload.issuer || '';
+    var subjectLine = '台账：' + ((payload.ledger && payload.ledger.fileName) || '') + '；已核对 ' +
+      ((payload.result && payload.result.matchedRows) || 0) + '/' + ((payload.ledger && payload.ledger.total) || 0) + ' 条';
+    var creator = '资产盘点助手 v' + (payload.appVersion || '');
+    var summaryJson = JSON.stringify(payload);
+    var pdfM = pdfDate(issuedAt);
+    startObj(3);
+    pushAscii('<< /Title ' + pdfHexText(title) +
+      ' /Author ' + pdfHexText(author) +
+      ' /Subject ' + pdfHexText(subjectLine) +
+      ' /Creator ' + pdfHexText(creator) +
+      ' /Producer (asset-check-assistant online signing service; RSA-2048/SHA-256; PKCS#7 detached)' +
+      ' /CreationDate (' + pdfM + ') /ModDate (' + pdfM + ')' +
+      ' /AuditId (' + escapeLiteral(docId) + ')' +
+      ' /AuditSummary ' + pdfHexText(summaryJson) + ' >>');
+    endObj();
+
+    var pageW = '595.28', pageH = '841.89';
+    for (var p = 0; p < N; p++) {
+      var pageObj = pageBase + p * 3, contentObj = pageObj + 1, imgObj = pageObj + 2;
+      var page = pages[p];
+      if (!page || !page.jpeg || !page.width || !page.height) throw new Error('第 ' + (p + 1) + ' 页图像数据异常');
+      startObj(pageObj);
+      pushAscii('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pageW + ' ' + pageH + ']' +
+        ' /Resources << /XObject << /Im0 ' + imgObj + ' 0 R >> /ProcSet [/PDF /ImageC] >>' +
+        ' /Contents ' + contentObj + ' 0 R' + (p === 0 ? ' /Annots [' + annotObj + ' 0 R]' : '') + ' >>');
+      endObj();
+
+      var content = ascii('q ' + pageW + ' 0 0 ' + pageH + ' 0 0 cm /Im0 Do Q\n');
+      startObj(contentObj);
+      pushAscii('<< /Length ' + content.length + ' >>\nstream\n');
+      push(content);
+      pushAscii('endstream');
+      endObj();
+
+      startObj(imgObj);
+      pushAscii('<< /Type /XObject /Subtype /Image /Width ' + page.width + ' /Height ' + page.height +
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + page.jpeg.length + ' >>\nstream\n');
+      push(page.jpeg);
+      pushAscii('\nendstream');
+      endObj();
+    }
+
+    startObj(acroFormObj);
+    pushAscii('<< /Fields [' + annotObj + ' 0 R] /SigFlags 3 /NeedAppearances true >>');
+    endObj();
+
+    startObj(annotObj);
+    pushAscii('<< /Type /Annot /Subtype /Widget /FT /Sig /T (Signature1) /Rect [0 0 0 0] /F 132 /P ' + pageBase + ' 0 R /V ' + sigObj + ' 0 R >>');
+    endObj();
+
+    startObj(sigObj);
+    var sigName = (info.subject && info.subject.org && info.subject.cn)
+      ? (info.subject.org + ' · ' + info.subject.cn)
+      : ((info.subject && (info.subject.org || info.subject.cn)) || '星火智造');
+    pushAscii('<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached' +
+      ' /ByteRange ' + brPlaceholder +
+      ' /Contents ' + placeholder +
+      ' /Name ' + pdfHexText(sigName) +
+      ' /M (' + pdfM + ')' +
+      ' /Reason ' + pdfHexText('固定资产盘点核对完成证明（在线电子签发）') +
+      ' /Location ' + pdfHexText((info.subject && info.subject.org) || '') + ' >>');
+    endObj();
+
+    var xrefOffset = length;
+    pushAscii('xref\n0 ' + (totalObjs + 1) + '\n0000000000 65535 f \n');
+    for (var o = 1; o <= totalObjs; o++) {
+      if (offsets[o] == null) throw new Error('PDF 对象偏移缺失：' + o);
+      var offStr = String(offsets[o]);
+      while (offStr.length < 10) offStr = '0' + offStr;
+      pushAscii(offStr + ' 00000 n \n');
+    }
+    var idBytes = new Uint8Array(16);
+    global.crypto.getRandomValues(idBytes);
+    var idHex = bytesToHex(idBytes);
+    pushAscii('trailer\n<< /Size ' + (totalObjs + 1) + ' /Root 1 0 R /Info 3 0 R /ID [<' + idHex + '> <' + idHex + '>] >>\n' +
+      'startxref\n' + xrefOffset + '\n%%EOF\n');
+
+    var bytes = concatBytes.apply(null, chunks);
+    var brStart = indexOfAscii(bytes, '/ByteRange ' + brPlaceholder);
+    if (brStart < 0) throw new Error('PDF 签名域构造失败');
+    brStart += '/ByteRange '.length;
+    var contentsPos = indexOfAscii(bytes, '/Contents ' + placeholder);
+    if (contentsPos < 0) throw new Error('PDF 签名内容占位构造失败');
+    var br1 = contentsPos + '/Contents '.length;
+    var br2 = br1 + placeholder.length;
+    if (br1 <= 0 || br2 >= bytes.length) throw new Error('PDF 签名范围异常');
+    var br3 = bytes.length - br2;
+    var brText = '[0' + (' ' + paddedNum(br1, 10)) + (' ' + paddedNum(br2, 10)) + (' ' + paddedNum(br3, 10)) + ']';
+    if (brText.length !== brPlaceholder.length) throw new Error('PDF 签名范围长度异常');
+    bytes.set(ascii(brText), brStart);
+
+    return {
+      bytes: bytes,
+      byteRange: [0, br1, br2, br3],
+      cmsHexStart: br1 + 1,
+      cmsHexLength: cmsLength * 2,
+      docId: docId
+    };
+  }
+
+  async function digestPreparedPdf(prepared) {
+    var b = prepared.bytes, br = prepared.byteRange;
+    var signedPart = concatBytes(b.subarray(0, br[1]), b.subarray(br[2], br[2] + br[3]));
+    return new Uint8Array(await subtle.digest('SHA-256', signedPart));
+  }
+
+  function embedSignature(prepared, cmsBytes) {
+    if (!cmsBytes || cmsBytes.length !== prepared.cmsHexLength / 2) {
+      throw new Error('签名数据长度与预留签名域不一致（' + (cmsBytes ? cmsBytes.length : 0) + ' / ' + (prepared.cmsHexLength / 2) + ' 字节）');
+    }
+    var hex = bytesToHex(cmsBytes);
+    if (hex.length !== prepared.cmsHexLength) throw new Error('签名十六进制长度异常');
+    prepared.bytes.set(ascii(hex), prepared.cmsHexStart);
+    return prepared.bytes;
+  }
+
+  /* ---------------- 验签 ---------------- */
+  function parseSignedAttrs(cms, attrsTlv) {
+    var result = { messageDigest: null, contentType: null, signingTime: null, raw: rawOf(cms, attrsTlv).slice() };
+    var content = contentOf(cms, attrsTlv);
+    var pos = 0, base = attrsTlv.contentStart;
+    while (pos < content.length) {
+      var attr = parseTlv(cms, base + pos, attrsTlv.end);
+      pos = attr.end - base;
+      var kids = children(cms, attr);
+      if (kids.length < 2 || kids[0].tag !== 0x06) continue;
+      var type = oidText(contentOf(cms, kids[0]));
+      var values = children(cms, kids[1]);
+      if (!values.length) continue;
+      if (type === OIDS.messageDigest && values[0].tag === 0x04) {
+        result.messageDigest = contentOf(cms, values[0]).slice();
+      } else if (type === OIDS.contentType && values[0].tag === 0x06) {
+        result.contentType = oidText(contentOf(cms, values[0]));
+      } else if (type === OIDS.signingTime && (values[0].tag === 0x17 || values[0].tag === 0x18)) {
+        result.signingTime = parseDerTime(cms, values[0]);
+      }
+    }
+    return result;
+  }
+
+  async function verifyPdf(input) {
+    try {
+      if (!subtle) throw new Error('当前页面不是安全上下文，无法验签');
+      var bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+      if (bytes.length < 64) throw new Error('文件为空或过小，不是有效的 PDF');
+      var head = dec.decode(bytes.subarray(0, 5));
+      if (head !== '%PDF-') throw new Error('不是 PDF 文件（缺少 PDF 文件头）');
+      var bin = bytesToBinaryString(bytes);
+      if (bin.indexOf('/SubFilter /adbe.pkcs7.detached') === -1 && bin.indexOf('/SubFilter/adbe.pkcs7.detached') === -1) {
+        throw new Error('未找到本工具支持的签名域（adbe.pkcs7.detached）');
+      }
+      var m = bin.match(/\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/);
+      if (!m) throw new Error('未找到签名范围（ByteRange），文件可能已损坏');
+      var br = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+      if (br[0] !== 0 || br[1] <= 0 || br[3] <= 0 || br[2] <= br[1] || br[2] + br[3] !== bytes.length) {
+        throw new Error('签名范围与文件长度不一致，文件可能已被修改');
+      }
+      if (bytes[br[1]] !== 0x3c || bytes[br[2] - 1] !== 0x3e) throw new Error('签名内容边界异常，文件可能已被修改');
+      var cmsHex = dec.decode(bytes.subarray(br[1] + 1, br[2] - 1));
+      if (!/^[0-9a-fA-F\s]+$/.test(cmsHex)) throw new Error('签名数据不是有效的十六进制');
+      var cms = hexToBytes(cmsHex);
+      if (!cms.length) throw new Error('签名数据为空');
+
+      var docHash = new Uint8Array(await subtle.digest('SHA-256', concatBytes(bytes.subarray(0, br[1]), bytes.subarray(br[2], br[2] + br[3]))));
+
+      var ci = parseTlv(cms, 0, cms.length);
+      if (ci.tag !== 0x30) throw new Error('签名数据结构异常');
+      var ciKids = children(cms, ci);
+      if (ciKids.length < 2 || ciKids[0].tag !== 0x06 || !equalBytes(contentOf(cms, ciKids[0]), oidContent(OIDS.signedData))) {
+        throw new Error('签名不是 PKCS#7 SignedData');
+      }
+      var sdWrap = ciKids[1];
+      if (sdWrap.tag !== 0xA0) throw new Error('签名内容结构异常');
+      var sd = parseTlv(cms, sdWrap.contentStart, sdWrap.end);
+      if (sd.tag !== 0x30) throw new Error('SignedData 结构异常');
+      var sdParts = children(cms, sd);
+      var si = 0;
+      si++; // version
+      var digestAlgs = sdParts[si++];
+      if (!digestAlgs || digestAlgs.tag !== 0x31) throw new Error('摘要算法集合缺失');
+      var dAlgKids = children(cms, digestAlgs);
+      var hasSha256 = dAlgKids.some(function (k) {
+        var kk = children(cms, k);
+        return kk[0] && kk[0].tag === 0x06 && equalBytes(contentOf(cms, kk[0]), oidContent(OIDS.sha256));
+      });
+      if (!hasSha256) throw new Error('签名摘要算法不是 SHA-256');
+      var encap = sdParts[si++];
+      if (!encap || encap.tag !== 0x30) throw new Error('签名封装内容结构异常');
+      var encapKids = children(cms, encap);
+      if (encapKids.length !== 1 || !equalBytes(contentOf(cms, encapKids[0]), oidContent(OIDS.data))) {
+        throw new Error('仅支持分离签名（detached SignedData）');
+      }
+      var certsTlv = null;
+      if (sdParts[si] && sdParts[si].tag === 0xA0) certsTlv = sdParts[si++];
+      if (sdParts[si] && sdParts[si].tag === 0xA1) si++; // CRLs
+      var signerInfos = sdParts[si];
+      if (!signerInfos || signerInfos.tag !== 0x31) throw new Error('签名者信息缺失');
+      if (!certsTlv) throw new Error('签名未内嵌证书');
+      var certTlv = parseTlv(cms, certsTlv.contentStart, certsTlv.end);
+      if (certTlv.tag !== 0x30) throw new Error('内嵌证书结构异常');
+      var certBytes = rawOf(cms, certTlv).slice();
+      var cert = parseCertificate(certBytes);
+
+      var signerList = children(cms, signerInfos);
+      if (!signerList.length) throw new Error('签名者信息为空');
+      var signerInfo = signerList[0];
+      var siParts = children(cms, signerInfo);
+      var idx = 0;
+      idx++; // version
+      var sid = siParts[idx++];
+      if (!sid || sid.tag !== 0x30) throw new Error('签名者标识异常');
+      var sidKids = children(cms, sid);
+      if (sidKids.length < 2) throw new Error('签名者标识不完整');
+      var sidIssuer = rawOf(cms, sidKids[0]);
+      var sidSerial = stripLeadingZeros(contentOf(cms, sidKids[1]));
+      if (!equalBytes(sidIssuer, cert.issuerDer) || !equalBytes(sidSerial, cert.serialValue)) {
+        throw new Error('签名者证书与签发标识不匹配');
+      }
+      var signerDigestAlg = siParts[idx++];
+      if (signerDigestAlg) {
+        var sdaKids = children(cms, signerDigestAlg);
+        if (!sdaKids[0] || !equalBytes(contentOf(cms, sdaKids[0]), oidContent(OIDS.sha256))) throw new Error('签名者摘要算法不是 SHA-256');
+      }
+      var signedAttrsTlv = null;
+      if (siParts[idx] && siParts[idx].tag === 0xA0) signedAttrsTlv = siParts[idx++];
+      if (!signedAttrsTlv) throw new Error('签名缺少 signedAttrs，无法验证');
+      var sigAlgTlv = siParts[idx++];
+      if (sigAlgTlv) {
+        var saKids = children(cms, sigAlgTlv);
+        var saOid = saKids[0] ? contentOf(cms, saKids[0]) : null;
+        if (!saOid || (!equalBytes(saOid, oidContent(OIDS.sha256WithRSA)) && !equalBytes(saOid, oidContent(OIDS.rsaEncryption)))) {
+          throw new Error('不支持的签名算法');
+        }
+      }
+      var sigTlv = siParts[idx++];
+      if (!sigTlv || sigTlv.tag !== 0x04) throw new Error('签名字节缺失');
+      var signature = contentOf(cms, sigTlv).slice();
+
+      var attrs = parseSignedAttrs(cms, signedAttrsTlv);
+      if (!attrs.messageDigest) throw new Error('签名缺少消息摘要属性');
+      if (attrs.contentType && attrs.contentType !== OIDS.data) throw new Error('签名内容类型异常');
+      // 用证书公钥先验证 signedAttrs 的签名，再看摘要是否匹配文档
+      var publicKey;
+      try {
+        publicKey = await subtle.importKey('spki', cert.spkiDer, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+      } catch (e) {
+        throw new Error('内嵌证书公钥无法解析');
+      }
+      var attrsSet = attrs.raw.slice();
+      if (attrsSet[0] !== 0xA0) throw new Error('signedAttrs 标签异常');
+      attrsSet[0] = 0x31;
+      var sigOk = false;
+      try {
+        sigOk = await subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, publicKey, signature, attrsSet);
+      } catch (e) { sigOk = false; }
+      if (!sigOk) throw new Error('数字签名校验失败，签名数据或文件可能已被修改');
+      if (!equalBytes(attrs.messageDigest, docHash)) {
+        throw new Error('文档内容与签名摘要不匹配，文件在签发后被修改');
+      }
+
+      var certFingerprint = bytesToHex(new Uint8Array(await subtle.digest('SHA-256', cert.der)));
+      var summary = null;
+      var sm = bin.match(/\/AuditSummary\s*<([0-9a-fA-F\s]+)>/);
+      if (sm) {
+        try {
+          var raw = hexToBytes(sm[1]);
+          if (raw.length >= 2 && raw[0] === 0xfe && raw[1] === 0xff) raw = raw.subarray(2);
+          summary = JSON.parse(new TextDecoder('utf-16be').decode(raw));
+        } catch (e) { summary = null; }
+      }
+      var selftIssued = equalBytes(cert.issuerDer, cert.subjectDer);
+      return {
+        valid: true,
+        fileSize: bytes.length,
+        byteRange: br,
+        signedBytes: br[1] + br[3],
+        documentDigest: bytesToHex(docHash),
+        certFingerprint: certFingerprint,
+        certFingerprintGrouped: groupFingerprint(certFingerprint),
+        serialHex: bytesToHex(cert.serialValue),
+        subject: cert.subject,
+        issuer: cert.issuer,
+        selfIssued: selftIssued,
+        notBefore: cert.notBefore,
+        notAfter: cert.notAfter,
+        signingTime: attrs.signingTime || (summary && summary.issuedAt ? new Date(summary.issuedAt) : null),
+        signatureAlgorithm: 'RSA-2048 / SHA-256（PKCS#7 分离签名）',
+        digestAlgorithm: 'SHA-256',
+        summary: summary
+      };
+    } catch (err) {
+      return { valid: false, reason: (err && err.message) || String(err) };
+    }
+  }
+
+  global.AssetPdfSign = {
+    getSigningInfo: getSigningInfo,
+    requestSignature: requestSignature,
+    preparePdf: preparePdf,
+    digestPreparedPdf: digestPreparedPdf,
+    embedSignature: embedSignature,
+    verifyPdf: verifyPdf,
+    groupFingerprint: groupFingerprint,
+    bytesToHex: bytesToHex,
+    bytesToBase64: bytesToBase64
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+  </script>
+  <script>
 (function () {
   'use strict';
 
@@ -2449,7 +3768,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
   /* ================= 全局状态 ================= */
   var state = null;
   var db = null;
-  var prefs = { sound: true };
+  var prefs = { sound: true, signOperator: '' };
   var ui = { search: '', filter: 'all', visibleCount: PAGE_SIZE, missMessage: '', lastPerf: '', exportHasUnknown: false };
   var importCtx = null;
   var confirmResolver = null;
@@ -2460,6 +3779,8 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
   var lastRenderedResultKey = '';
   var ledgerHeadHtml = '';
   var activePresetId = '';
+  var signingInfo = null;
+  var isIssuingPdf = false;
 
   /* ================= 本地存储 ================= */
   function openDB() {
@@ -2499,6 +3820,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       if (raw) {
         var p = JSON.parse(raw);
         if (typeof p.sound === 'boolean') prefs.sound = p.sound;
+        if (typeof p.signOperator === 'string') prefs.signOperator = p.signOperator;
       }
     } catch (e) {}
     updateSoundButton();
@@ -3900,6 +5222,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     var csvSmall = document.querySelector('#btnExportUnknownCsv .export-copy small');
     if (recordMode) {
       setText('exportTitle', '导出扫码记录');
+      $('btnExportSignedPdf').hidden = true;
       xlsxStrong.textContent = '扫码记录 Excel';
       xlsxSmall.textContent = '含“记录汇总、扫码记录”2 个工作表，记录编号、扫码次数与时间';
       csvStrong.textContent = '扫码记录 CSV';
@@ -3907,12 +5230,14 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       setText('exportNote', '导出不会清空当前记录。换手机或清理浏览器前，建议先导出一份留档。');
     } else {
       setText('exportTitle', '导出核对结果');
+      $('btnExportSignedPdf').hidden = false;
       xlsxStrong.innerHTML = '完整 Excel 工作簿 <em>推荐</em>';
       xlsxSmall.textContent = '含“核对汇总、台账核对结果、未核对清单、异常条码”4 个工作表';
       csvStrong.textContent = '仅异常条码 CSV';
       csvSmall.textContent = '把扫描到但台账中找不到的编号单独给同事复核';
       setText('exportNote', '导出不会清空核对记录。换手机或清理浏览器前，建议先导出一份留档。');
     }
+    refreshExportSignOption();
   }
   function openExportModal() {
     if (!state) { toast('请先导入台账'); return; }
@@ -3936,6 +5261,19 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       '<div class="export-stat"><span>异常编号</span><strong>' + formatCount(s.unknownCodes) + '</strong></div>';
     $('btnExportUnknownCsv').disabled = s.unknownCodes === 0;
     openModal('exportModal');
+  }
+  function refreshExportSignOption() {
+    var btn = $('btnExportSignedPdf');
+    if (!btn) return;
+    if (!state || !state.ledger) { btn.hidden = true; return; }
+    btn.hidden = false;
+    var s = Core.getStats(state);
+    var ok = s.total > 0 && s.unmatchedRows === 0;
+    btn.disabled = !ok;
+    btn.title = ok ? '' : '全部核对完成后才能签发（还剩 ' + formatCount(s.unmatchedRows) + ' 条未核对）';
+    setText('exportSignHint', ok
+      ? '全部已核对 · 在线签发数字签名 PDF（含扫码 / 手动输入 / 异常统计）'
+      : '全部核对完成后可签发（还剩 ' + formatCount(s.unmatchedRows) + ' 条未核对）');
   }
   function exportXlsx() {
     if (!state) return;
@@ -3979,6 +5317,211 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), filename);
     if (!$('exportModal').hidden) closeModal('exportModal');
     toast('已导出异常条码 CSV');
+  }
+
+  /* ================= 在线签发防篡改 PDF / 验签 ================= */
+  var verifyShieldOk = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 4.5 6v5.2c0 4.5 3 8.3 7.5 9.8 4.5-1.5 7.5-5.3 7.5-9.8V6L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.4 12.2 2.4 2.4 4.8-5.1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var verifyShieldBad = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 4.5 6v5.2c0 4.5 3 8.3 7.5 9.8 4.5-1.5 7.5-5.3 7.5-9.8V6L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 9 6 6M15 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+  function randomHexChars(n) {
+    var out = '';
+    if (window.crypto && window.crypto.getRandomValues) {
+      var arr = new Uint8Array(Math.ceil(n / 2));
+      window.crypto.getRandomValues(arr);
+      for (var i = 0; i < arr.length; i++) out += (arr[i] < 16 ? '0' : '') + arr[i].toString(16);
+    } else {
+      for (var j = 0; j < n; j++) out += Math.floor(Math.random() * 16).toString(16);
+    }
+    return out.slice(0, n).toUpperCase();
+  }
+  function base64ToBytesSafe(b64) {
+    var bin = window.atob(String(b64 || ''));
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function getSignEligibility() {
+    if (!state || !state.ledger) return { ok: false, reason: '仅核对模式且全部资产核对完成后可在线签发' };
+    var s = Core.getStats(state);
+    if (!s.total) return { ok: false, reason: '台账为空，无法签发' };
+    if (s.unmatchedRows > 0) return { ok: false, reason: '还有 ' + formatCount(s.unmatchedRows) + ' 条资产未核对，全部核对完成后才能签发' };
+    return { ok: true };
+  }
+  async function refreshSigningService() {
+    var box = $('signServiceBox');
+    if (!box) return null;
+    box.className = 'sign-service';
+    $('signServiceText').textContent = '正在连接在线签发服务…';
+    signingInfo = null;
+    $('btnIssueSignedPdf').disabled = true;
+    try {
+      var info = await AssetPdfSign.getSigningInfo();
+      signingInfo = info;
+      box.className = 'sign-service is-ok';
+      $('signServiceText').innerHTML = '<div><b>在线签发服务可用</b> · 签发主体：' + esc(info.subject.org + ' / ' + info.subject.cn) +
+        '<small>证书 SHA-256 指纹：<code>' + esc(info.certFingerprintGrouped || AssetPdfSign.groupFingerprint(info.certFingerprint)) + '</code></small>' +
+        '<small>签名算法：' + esc(info.algorithm || 'RSA-2048 / SHA-256 / PKCS#7 分离签名') + ' · 私钥仅保存在服务器端，签发请求只上传文件摘要</small></div>';
+      $('btnIssueSignedPdf').disabled = !getSignEligibility().ok || isIssuingPdf;
+      return info;
+    } catch (err) {
+      signingInfo = null;
+      box.className = 'sign-service is-error';
+      $('signServiceText').textContent = '在线签发服务不可用：' + ((err && err.message) || '网络异常') + '。本工具全部证明均需在线签发，请检查网络后重试。';
+      $('btnIssueSignedPdf').disabled = true;
+      return null;
+    }
+  }
+  function openSignModal() {
+    var elig = getSignEligibility();
+    if (!elig.ok) { toast(elig.reason || '全部核对完成后才能签发'); return; }
+    closeModal('exportModal');
+    var a = Core.getAuditStats(state);
+    $('signSummary').innerHTML =
+      '<div class="sign-stat is-ok"><span>已核对 / 台账总数</span><strong>' + formatCount(a.matchedRows) + ' / ' + formatCount(a.total) + '</strong><small>全部核对完成 · 未核对 0 条</small></div>' +
+      '<div class="sign-stat"><span>手动输入核对</span><strong>' + formatCount(a.manualCodes) + ' 个编号</strong><small>' + formatCount(a.manualEvents) + ' 次输入 · 手工标记 ' + formatCount(a.toggleCodes) + ' 个</small></div>' +
+      '<div class="sign-stat"><span>扫码 / 拍照核对</span><strong>' + formatCount(a.scanCodes) + ' 个编号</strong><small>' + formatCount(a.scanEvents) + ' 次识别（连扫 ' + formatCount(a.cameraEvents) + ' · 拍照 ' + formatCount(a.photoEvents) + '）</small></div>' +
+      '<div class="sign-stat' + (a.unknownCodes > 0 ? ' is-warn' : '') + '"><span>异常条码</span><strong>' + formatCount(a.unknownCodes) + ' 种</strong><small>共扫到 ' + formatCount(a.unknownScans) + ' 次（不计入已核对）</small></div>';
+    $('signOperator').value = prefs.signOperator || '';
+    $('signNote').textContent = '';
+    $('signNote').className = 'import-note';
+    $('btnIssueSignedPdf').disabled = true;
+    $('btnIssueSignedPdf').textContent = '生成并在线签发 PDF';
+    openModal('signModal');
+    refreshSigningService();
+  }
+  async function doIssueSignedPdf() {
+    if (isIssuingPdf) return;
+    var elig = getSignEligibility();
+    if (!elig.ok) { toast(elig.reason || '还不能签发'); return; }
+    var operator = ($('signOperator').value || '').trim().replace(/\s+/g, ' ');
+    if (!operator) {
+      $('signNote').className = 'import-note is-warn';
+      $('signNote').textContent = '请先填写经办人姓名（会显示在证明上）。';
+      try { $('signOperator').focus(); } catch (e) {}
+      return;
+    }
+    if (operator.length > 40) operator = operator.slice(0, 40);
+    isIssuingPdf = true;
+    var btn = $('btnIssueSignedPdf');
+    var originalLabel = btn.textContent;
+    btn.disabled = true;
+    $('signNote').className = 'import-note';
+    $('signNote').textContent = '';
+    try {
+      prefs.signOperator = operator;
+      savePrefs();
+      btn.textContent = '正在连接在线签发服务…';
+      var info = await AssetPdfSign.getSigningInfo();
+      signingInfo = info;
+      // 以服务端时间为准，避免本机时钟偏差导致签名时间异常
+      var issuedAt = info.serverTime || Date.now();
+      var d = new Date(issuedAt);
+      var docId = 'AC-' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' +
+        pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()) + '-' + randomHexChars(4);
+      btn.textContent = '正在生成证明页面…';
+      var payload = Core.buildAuditPayload(state, {
+        issuedAt: issuedAt, docId: docId,
+        issuer: info.subject.org, signingService: info.subject.cn, operator: operator
+      });
+      var pages = await AssetReport.renderPages(payload, {
+        subject: info.subject,
+        certFingerprint: info.certFingerprint,
+        certFingerprintGrouped: info.certFingerprintGrouped || AssetPdfSign.groupFingerprint(info.certFingerprint)
+      });
+      btn.textContent = '正在排版 PDF…';
+      var prepared = await AssetPdfSign.preparePdf({ pages: pages, info: info, payload: payload });
+      var digest = await AssetPdfSign.digestPreparedPdf(prepared);
+      btn.textContent = '正在请求在线数字签名…';
+      var signed = await AssetPdfSign.requestSignature(digest, issuedAt);
+      var cmsBytes = base64ToBytesSafe(signed.cms);
+      if (cmsBytes.length !== prepared.cmsHexLength / 2) {
+        throw new Error('在线签名长度与预留签名域不一致，请刷新页面后重试');
+      }
+      AssetPdfSign.embedSignature(prepared, cmsBytes);
+      btn.textContent = '正在校验签名…';
+      var check = await AssetPdfSign.verifyPdf(prepared.bytes);
+      if (!check.valid) throw new Error('签发后自检未通过：' + (check.reason || '签名校验失败'));
+      var filename = '资产核对完成证明_' + Core.fileStamp(issuedAt) + '.pdf';
+      downloadBlob(new Blob([prepared.bytes], { type: 'application/pdf' }), filename);
+      closeModal('signModal');
+      toast('已在线签发：' + filename);
+    } catch (err) {
+      console.warn('在线签发失败', err);
+      var msg = (err && err.message) || '未知错误';
+      $('signNote').className = 'import-note is-warn';
+      $('signNote').textContent = '签发失败：' + msg;
+      toast('签发失败：' + msg);
+    } finally {
+      isIssuingPdf = false;
+      btn.textContent = originalLabel;
+      btn.disabled = !getSignEligibility().ok || !signingInfo;
+    }
+  }
+  function verifyItem(label, value, opts) {
+    opts = opts || {};
+    return '<div class="verify-item' + (opts.full ? ' full' : '') + (opts.mono ? ' mono' : '') + '"><span>' + esc(label) + '</span><strong>' + esc(value == null || value === '' ? '—' : value) + '</strong></div>';
+  }
+  function renderVerifyResult(res, fileName, fileSize) {
+    var body = $('verifyBody');
+    if (!res || !res.valid) {
+      body.innerHTML = '<div class="verify-card is-invalid">' +
+        '<div class="verify-banner is-invalid"><span class="v-icon">' + verifyShieldBad + '</span><div><h4>验证失败 · 签名无效或文件已被修改</h4>' +
+        '<p>该文件未通过数字签名或内容完整性校验，不能作为有效的核对完成证明。</p></div></div>' +
+        '<div class="verify-reason">失败原因：' + esc((res && res.reason) || '未知错误') + '</div>' +
+        '<div class="verify-note">文件：' + esc(fileName || '—') + (fileSize ? '（' + formatCount(fileSize) + ' 字节）' : '') +
+        '<br>可能原因：PDF 在签发后被修改（包括正文、数字、图片、元数据或签名域），或文件不是由本工具在线签发的。</div>' +
+        '</div>';
+      return;
+    }
+    var s = res.summary || null;
+    var subjectText = [res.subject && res.subject.org, res.subject && res.subject.cn].filter(Boolean).join(' / ') || '—';
+    var timeVal = res.signingTime instanceof Date && !isNaN(res.signingTime.getTime())
+      ? Core.formatDateTime(res.signingTime.getTime()) : (s && s.issuedAtText) || '—';
+    var html = '<div class="verify-card is-valid">' +
+      '<div class="verify-banner"><span class="v-icon">' + verifyShieldOk + '</span><div><h4>数字签名有效 · 文件未被篡改</h4>' +
+      '<p>已用文件内嵌证书公钥验证 PKCS#7 签名，并通过 SHA-256 摘要校验（覆盖签名域以外的全部字节）。</p></div></div>';
+    if (s) {
+      var src = s.sources || {};
+      html += '<div class="verify-summary">' +
+        '<span>已核对<b>' + formatCount(s.result && s.result.matchedRows) + ' / ' + formatCount(s.ledger && s.ledger.total) + '</b></span>' +
+        '<span>扫码识别<b>' + formatCount(src.scanCodes) + ' 个 · ' + formatCount(src.scanEvents) + ' 次</b></span>' +
+        '<span>手动输入<b>' + formatCount(src.manualCodes) + ' 个 · ' + formatCount(src.manualEvents) + ' 次</b></span>' +
+        '<span>手工标记<b>' + formatCount(src.toggleCodes) + ' 个</b></span>' +
+        '<span>异常条码<b>' + formatCount(s.anomalies && s.anomalies.codeCount) + ' 种 · ' + formatCount(s.anomalies && s.anomalies.scanCount) + ' 次</b></span>' +
+        '</div>';
+    }
+    html += '<div class="verify-grid">' +
+      verifyItem('签发主体', subjectText) +
+      verifyItem('签发时间', timeVal) +
+      verifyItem('文档编号', (s && s.docId) || '—') +
+      verifyItem('台账', s ? (s.ledger.fileName + (s.ledger.sheetName ? ' · ' + s.ledger.sheetName : '')) : '—') +
+      verifyItem('核对结果', s ? ('已核对 ' + formatCount(s.result.matchedRows) + ' 条 / 共 ' + formatCount(s.ledger.total) + ' 条 · 未核对 ' + formatCount(s.result.unmatchedRows) + ' 条') : '—', { full: true }) +
+      verifyItem('核对方式明细', s ? ('扫码识别（连扫 ' + formatCount(s.sources.cameraEvents) + ' 次 / 拍照 ' + formatCount(s.sources.photoEvents) + ' 次） ' + formatCount(s.sources.scanCodes) + ' 个编号；手动输入 ' + formatCount(s.sources.manualCodes) + ' 个编号 / ' + formatCount(s.sources.manualEvents) + ' 次；手工标记 ' + formatCount(s.sources.toggleCodes) + ' 个编号' + ((s.sources.legacyEvents || 0) > 0 ? '；旧版未区分来源 ' + formatCount(s.sources.legacyEvents) + ' 次' : '')) : '—', { full: true }) +
+      verifyItem('异常条码', s ? (formatCount(s.anomalies.codeCount) + ' 种 · 共扫到 ' + formatCount(s.anomalies.scanCount) + ' 次；重复识别 ' + formatCount(s.duplicateEvents || 0) + ' 次') : '—', { full: true }) +
+      verifyItem('经办人', (s && s.operator) || '—') +
+      verifyItem('签名算法', res.signatureAlgorithm || '—') +
+      verifyItem('证书 SHA-256 指纹', res.certFingerprintGrouped || AssetPdfSign.groupFingerprint(res.certFingerprint), { full: true, mono: true }) +
+      verifyItem('PDF 内容 SHA-256 摘要', res.documentDigest || '—', { full: true, mono: true }) +
+      '</div>';
+    html += '<div class="verify-note">文件：' + esc(fileName || '—') + '（' + formatCount(fileSize || res.fileSize || 0) + ' 字节，签名覆盖 ' + formatCount(res.signedBytes || 0) + ' 字节）' +
+      '<br>内嵌证书为平台自签名证书（自签发证书，非公共 CA 签发）。验签通过说明文件确由持有该证书私钥的在线签发服务签发、且签发后内容完整未被修改；请同时核对签发主体与证书指纹是否与官方公布的一致。' +
+      '</div></div>';
+    body.innerHTML = html;
+  }
+  async function verifyPdfFile(file) {
+    if (!file) return;
+    var bytes;
+    try { bytes = new Uint8Array(await file.arrayBuffer()); }
+    catch (e) {
+      renderVerifyResult({ valid: false, reason: '读取文件失败，请重试' }, file.name, file.size);
+      openModal('verifyModal');
+      return;
+    }
+    var res;
+    try { res = await AssetPdfSign.verifyPdf(bytes); }
+    catch (e) { res = { valid: false, reason: (e && e.message) || '验签过程异常' }; }
+    renderVerifyResult(res, file.name, bytes.length);
+    openModal('verifyModal');
   }
 
   /* ================= 异常清单弹窗 ================= */
@@ -4041,6 +5584,20 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
   /* ================= 绑定事件 ================= */
   function bindEvents() {
     bindModalEvents();
+
+    $('btnExportSignedPdf').addEventListener('click', openSignModal);
+    $('btnIssueSignedPdf').addEventListener('click', doIssueSignedPdf);
+    $('btnVerifyFromSign').addEventListener('click', function () {
+      closeModal('signModal');
+      $('verifyPdfInput').click();
+    });
+    $('btnVerifyPdf').addEventListener('click', function () { $('verifyPdfInput').click(); });
+    $('btnVerifyAnother').addEventListener('click', function () { $('verifyPdfInput').click(); });
+    $('verifyPdfInput').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      try { e.target.value = ''; } catch (e2) {}
+      if (f) verifyPdfFile(f);
+    });
 
     $('btnImport').addEventListener('click', openImportSourceModal);
     $('btnEmptyImport').addEventListener('click', openImportSourceModal);
@@ -4199,7 +5756,10 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     prefetchEngine();
 
     if (!window.__ASSET_SINGLE_FILE__ && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      navigator.serviceWorker.register('sw.js').catch(function (err) { console.warn('Service Worker 注册失败', err); });
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        // 主动检查一次更新，让长期打开的标签页也能尽快拿到新版本
+        try { if (reg && typeof reg.update === 'function') reg.update().catch(function () {}); } catch (e) {}
+      }).catch(function (err) { console.warn('Service Worker 注册失败', err); });
     }
   }
 
@@ -4210,7 +5770,10 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     handleScanText: handleScanText,
     decodePhoto: Tools.decodePhoto,
     client: client,
-    beginImport: beginImport
+    beginImport: beginImport,
+    openSignModal: openSignModal,
+    verifyPdfFile: verifyPdfFile,
+    getSigningInfo: function () { return signingInfo; }
   };
 
   init();

@@ -23,7 +23,7 @@ await fs.mkdir(path.join(pub, 'vendor'), { recursive: true });
 await copy(path.join(root, 'node_modules/xlsx/dist/xlsx.full.min.js'), path.join(pub, 'vendor/xlsx.full.min.js'));
 await copy(path.join(root, 'node_modules/zxing-wasm/dist/iife/reader/index.js'), path.join(pub, 'vendor/zxing_reader.js'));
 await copy(path.join(root, 'node_modules/zxing-wasm/dist/reader/zxing_reader.wasm'), path.join(pub, 'vendor/zxing_reader.wasm'));
-for (const f of ['core.js', 'decoder.js', 'app.js', 'decoder-worker.js']) {
+for (const f of ['core.js', 'decoder.js', 'app.js', 'decoder-worker.js', 'report.js', 'pdf-sign.js']) {
   await copy(path.join(root, 'src', f), path.join(pub, f));
 }
 
@@ -31,6 +31,7 @@ console.log('2/4 生成 Service Worker 与版本缓存 …');
 const shellFiles = [
   'index.html', 'styles.css', 'app.js', 'core.js', 'decoder.js', 'decoder-worker.js',
   'presets-data.js',
+  'report.js', 'pdf-sign.js',
   'vendor/xlsx.full.min.js', 'vendor/zxing_reader.js', 'vendor/zxing_reader.wasm',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
@@ -49,6 +50,8 @@ const xlsx = await read('public/vendor/xlsx.full.min.js');
 const coreJs = await read('public/core.js');
 const decoderJs = await read('public/decoder.js');
 const presetsJs = await read('public/presets-data.js');
+const reportJs = await read('public/report.js');
+const pdfSignJs = await read('public/pdf-sign.js');
 const appJs = await read('public/app.js');
 const workerVendor = await read('public/vendor/zxing_reader.js');
 const workerBody = await read('src/decoder-worker.js');
@@ -64,12 +67,14 @@ html = html.replace('  <script src="vendor/xlsx.full.min.js"></script>', () => '
 html = html.replace('  <script src="core.js"></script>', () => '  <script>\n' + inlineScript(coreJs) + '\n  </script>');
 html = html.replace('  <script src="decoder.js"></script>', () => '  <script>\n' + inlineScript(decoderJs) + '\n  </script>');
 html = html.replace('  <script src="presets-data.js"></script>', () => '  <script>\n' + inlineScript(presetsJs) + '\n  </script>');
+html = html.replace('  <script src="report.js"></script>', () => '  <script>\n' + inlineScript(reportJs) + '\n  </script>');
+html = html.replace('  <script src="pdf-sign.js"></script>', () => '  <script>\n' + inlineScript(pdfSignJs) + '\n  </script>');
 html = html.replace('  <script src="app.js"></script>', () => '  <script>\n' + inlineScript(appJs) + '\n  </script>');
 const workerInline = '<script type="text/plain" id="inline-worker-src">\n' + inlineScript(workerVendor) + '\n' + inlineScript(workerBody) + '\n</script>\n';
 const bodyClose = html.lastIndexOf('</body>');
 if (bodyClose < 0) throw new Error('未找到 </body>，无法注入内联 Worker。');
 html = html.slice(0, bodyClose) + workerInline + html.slice(bodyClose);
-if (/\n  <script src="(vendor\/xlsx\.full\.min\.js|core\.js|decoder\.js|presets-data\.js|app\.js)"><\/script>/.test(html)) {
+if (/\n  <script src="(vendor\/xlsx\.full\.min\.js|core\.js|decoder\.js|presets-data\.js|report\.js|pdf-sign\.js|app\.js)"><\/script>/.test(html)) {
   throw new Error('单文件内联脚本替换失败，请检查 index.html 中的 script 标签。');
 }
 await fs.mkdir(path.join(root, 'dist'), { recursive: true });

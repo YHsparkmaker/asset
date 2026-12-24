@@ -37,7 +37,7 @@
   /* ================= 全局状态 ================= */
   var state = null;
   var db = null;
-  var prefs = { sound: true };
+  var prefs = { sound: true, signOperator: '' };
   var ui = { search: '', filter: 'all', visibleCount: PAGE_SIZE, missMessage: '', lastPerf: '', exportHasUnknown: false };
   var importCtx = null;
   var confirmResolver = null;
@@ -48,6 +48,8 @@
   var lastRenderedResultKey = '';
   var ledgerHeadHtml = '';
   var activePresetId = '';
+  var signingInfo = null;
+  var isIssuingPdf = false;
 
   /* ================= 本地存储 ================= */
   function openDB() {
@@ -87,6 +89,7 @@
       if (raw) {
         var p = JSON.parse(raw);
         if (typeof p.sound === 'boolean') prefs.sound = p.sound;
+        if (typeof p.signOperator === 'string') prefs.signOperator = p.signOperator;
       }
     } catch (e) {}
     updateSoundButton();
@@ -1488,6 +1491,7 @@
     var csvSmall = document.querySelector('#btnExportUnknownCsv .export-copy small');
     if (recordMode) {
       setText('exportTitle', '导出扫码记录');
+      $('btnExportSignedPdf').hidden = true;
       xlsxStrong.textContent = '扫码记录 Excel';
       xlsxSmall.textContent = '含“记录汇总、扫码记录”2 个工作表，记录编号、扫码次数与时间';
       csvStrong.textContent = '扫码记录 CSV';
@@ -1495,12 +1499,14 @@
       setText('exportNote', '导出不会清空当前记录。换手机或清理浏览器前，建议先导出一份留档。');
     } else {
       setText('exportTitle', '导出核对结果');
+      $('btnExportSignedPdf').hidden = false;
       xlsxStrong.innerHTML = '完整 Excel 工作簿 <em>推荐</em>';
       xlsxSmall.textContent = '含“核对汇总、台账核对结果、未核对清单、异常条码”4 个工作表';
       csvStrong.textContent = '仅异常条码 CSV';
       csvSmall.textContent = '把扫描到但台账中找不到的编号单独给同事复核';
       setText('exportNote', '导出不会清空核对记录。换手机或清理浏览器前，建议先导出一份留档。');
     }
+    refreshExportSignOption();
   }
   function openExportModal() {
     if (!state) { toast('请先导入台账'); return; }
@@ -1524,6 +1530,19 @@
       '<div class="export-stat"><span>异常编号</span><strong>' + formatCount(s.unknownCodes) + '</strong></div>';
     $('btnExportUnknownCsv').disabled = s.unknownCodes === 0;
     openModal('exportModal');
+  }
+  function refreshExportSignOption() {
+    var btn = $('btnExportSignedPdf');
+    if (!btn) return;
+    if (!state || !state.ledger) { btn.hidden = true; return; }
+    btn.hidden = false;
+    var s = Core.getStats(state);
+    var ok = s.total > 0 && s.unmatchedRows === 0;
+    btn.disabled = !ok;
+    btn.title = ok ? '' : '全部核对完成后才能签发（还剩 ' + formatCount(s.unmatchedRows) + ' 条未核对）';
+    setText('exportSignHint', ok
+      ? '全部已核对 · 在线签发数字签名 PDF（含扫码 / 手动输入 / 异常统计）'
+      : '全部核对完成后可签发（还剩 ' + formatCount(s.unmatchedRows) + ' 条未核对）');
   }
   function exportXlsx() {
     if (!state) return;
@@ -1567,6 +1586,211 @@
     downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), filename);
     if (!$('exportModal').hidden) closeModal('exportModal');
     toast('已导出异常条码 CSV');
+  }
+
+  /* ================= 在线签发防篡改 PDF / 验签 ================= */
+  var verifyShieldOk = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 4.5 6v5.2c0 4.5 3 8.3 7.5 9.8 4.5-1.5 7.5-5.3 7.5-9.8V6L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.4 12.2 2.4 2.4 4.8-5.1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var verifyShieldBad = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 4.5 6v5.2c0 4.5 3 8.3 7.5 9.8 4.5-1.5 7.5-5.3 7.5-9.8V6L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 9 6 6M15 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+  function randomHexChars(n) {
+    var out = '';
+    if (window.crypto && window.crypto.getRandomValues) {
+      var arr = new Uint8Array(Math.ceil(n / 2));
+      window.crypto.getRandomValues(arr);
+      for (var i = 0; i < arr.length; i++) out += (arr[i] < 16 ? '0' : '') + arr[i].toString(16);
+    } else {
+      for (var j = 0; j < n; j++) out += Math.floor(Math.random() * 16).toString(16);
+    }
+    return out.slice(0, n).toUpperCase();
+  }
+  function base64ToBytesSafe(b64) {
+    var bin = window.atob(String(b64 || ''));
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function getSignEligibility() {
+    if (!state || !state.ledger) return { ok: false, reason: '仅核对模式且全部资产核对完成后可在线签发' };
+    var s = Core.getStats(state);
+    if (!s.total) return { ok: false, reason: '台账为空，无法签发' };
+    if (s.unmatchedRows > 0) return { ok: false, reason: '还有 ' + formatCount(s.unmatchedRows) + ' 条资产未核对，全部核对完成后才能签发' };
+    return { ok: true };
+  }
+  async function refreshSigningService() {
+    var box = $('signServiceBox');
+    if (!box) return null;
+    box.className = 'sign-service';
+    $('signServiceText').textContent = '正在连接在线签发服务…';
+    signingInfo = null;
+    $('btnIssueSignedPdf').disabled = true;
+    try {
+      var info = await AssetPdfSign.getSigningInfo();
+      signingInfo = info;
+      box.className = 'sign-service is-ok';
+      $('signServiceText').innerHTML = '<div><b>在线签发服务可用</b> · 签发主体：' + esc(info.subject.org + ' / ' + info.subject.cn) +
+        '<small>证书 SHA-256 指纹：<code>' + esc(info.certFingerprintGrouped || AssetPdfSign.groupFingerprint(info.certFingerprint)) + '</code></small>' +
+        '<small>签名算法：' + esc(info.algorithm || 'RSA-2048 / SHA-256 / PKCS#7 分离签名') + ' · 私钥仅保存在服务器端，签发请求只上传文件摘要</small></div>';
+      $('btnIssueSignedPdf').disabled = !getSignEligibility().ok || isIssuingPdf;
+      return info;
+    } catch (err) {
+      signingInfo = null;
+      box.className = 'sign-service is-error';
+      $('signServiceText').textContent = '在线签发服务不可用：' + ((err && err.message) || '网络异常') + '。本工具全部证明均需在线签发，请检查网络后重试。';
+      $('btnIssueSignedPdf').disabled = true;
+      return null;
+    }
+  }
+  function openSignModal() {
+    var elig = getSignEligibility();
+    if (!elig.ok) { toast(elig.reason || '全部核对完成后才能签发'); return; }
+    closeModal('exportModal');
+    var a = Core.getAuditStats(state);
+    $('signSummary').innerHTML =
+      '<div class="sign-stat is-ok"><span>已核对 / 台账总数</span><strong>' + formatCount(a.matchedRows) + ' / ' + formatCount(a.total) + '</strong><small>全部核对完成 · 未核对 0 条</small></div>' +
+      '<div class="sign-stat"><span>手动输入核对</span><strong>' + formatCount(a.manualCodes) + ' 个编号</strong><small>' + formatCount(a.manualEvents) + ' 次输入 · 手工标记 ' + formatCount(a.toggleCodes) + ' 个</small></div>' +
+      '<div class="sign-stat"><span>扫码 / 拍照核对</span><strong>' + formatCount(a.scanCodes) + ' 个编号</strong><small>' + formatCount(a.scanEvents) + ' 次识别（连扫 ' + formatCount(a.cameraEvents) + ' · 拍照 ' + formatCount(a.photoEvents) + '）</small></div>' +
+      '<div class="sign-stat' + (a.unknownCodes > 0 ? ' is-warn' : '') + '"><span>异常条码</span><strong>' + formatCount(a.unknownCodes) + ' 种</strong><small>共扫到 ' + formatCount(a.unknownScans) + ' 次（不计入已核对）</small></div>';
+    $('signOperator').value = prefs.signOperator || '';
+    $('signNote').textContent = '';
+    $('signNote').className = 'import-note';
+    $('btnIssueSignedPdf').disabled = true;
+    $('btnIssueSignedPdf').textContent = '生成并在线签发 PDF';
+    openModal('signModal');
+    refreshSigningService();
+  }
+  async function doIssueSignedPdf() {
+    if (isIssuingPdf) return;
+    var elig = getSignEligibility();
+    if (!elig.ok) { toast(elig.reason || '还不能签发'); return; }
+    var operator = ($('signOperator').value || '').trim().replace(/\s+/g, ' ');
+    if (!operator) {
+      $('signNote').className = 'import-note is-warn';
+      $('signNote').textContent = '请先填写经办人姓名（会显示在证明上）。';
+      try { $('signOperator').focus(); } catch (e) {}
+      return;
+    }
+    if (operator.length > 40) operator = operator.slice(0, 40);
+    isIssuingPdf = true;
+    var btn = $('btnIssueSignedPdf');
+    var originalLabel = btn.textContent;
+    btn.disabled = true;
+    $('signNote').className = 'import-note';
+    $('signNote').textContent = '';
+    try {
+      prefs.signOperator = operator;
+      savePrefs();
+      btn.textContent = '正在连接在线签发服务…';
+      var info = await AssetPdfSign.getSigningInfo();
+      signingInfo = info;
+      // 以服务端时间为准，避免本机时钟偏差导致签名时间异常
+      var issuedAt = info.serverTime || Date.now();
+      var d = new Date(issuedAt);
+      var docId = 'AC-' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' +
+        pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()) + '-' + randomHexChars(4);
+      btn.textContent = '正在生成证明页面…';
+      var payload = Core.buildAuditPayload(state, {
+        issuedAt: issuedAt, docId: docId,
+        issuer: info.subject.org, signingService: info.subject.cn, operator: operator
+      });
+      var pages = await AssetReport.renderPages(payload, {
+        subject: info.subject,
+        certFingerprint: info.certFingerprint,
+        certFingerprintGrouped: info.certFingerprintGrouped || AssetPdfSign.groupFingerprint(info.certFingerprint)
+      });
+      btn.textContent = '正在排版 PDF…';
+      var prepared = await AssetPdfSign.preparePdf({ pages: pages, info: info, payload: payload });
+      var digest = await AssetPdfSign.digestPreparedPdf(prepared);
+      btn.textContent = '正在请求在线数字签名…';
+      var signed = await AssetPdfSign.requestSignature(digest, issuedAt);
+      var cmsBytes = base64ToBytesSafe(signed.cms);
+      if (cmsBytes.length !== prepared.cmsHexLength / 2) {
+        throw new Error('在线签名长度与预留签名域不一致，请刷新页面后重试');
+      }
+      AssetPdfSign.embedSignature(prepared, cmsBytes);
+      btn.textContent = '正在校验签名…';
+      var check = await AssetPdfSign.verifyPdf(prepared.bytes);
+      if (!check.valid) throw new Error('签发后自检未通过：' + (check.reason || '签名校验失败'));
+      var filename = '资产核对完成证明_' + Core.fileStamp(issuedAt) + '.pdf';
+      downloadBlob(new Blob([prepared.bytes], { type: 'application/pdf' }), filename);
+      closeModal('signModal');
+      toast('已在线签发：' + filename);
+    } catch (err) {
+      console.warn('在线签发失败', err);
+      var msg = (err && err.message) || '未知错误';
+      $('signNote').className = 'import-note is-warn';
+      $('signNote').textContent = '签发失败：' + msg;
+      toast('签发失败：' + msg);
+    } finally {
+      isIssuingPdf = false;
+      btn.textContent = originalLabel;
+      btn.disabled = !getSignEligibility().ok || !signingInfo;
+    }
+  }
+  function verifyItem(label, value, opts) {
+    opts = opts || {};
+    return '<div class="verify-item' + (opts.full ? ' full' : '') + (opts.mono ? ' mono' : '') + '"><span>' + esc(label) + '</span><strong>' + esc(value == null || value === '' ? '—' : value) + '</strong></div>';
+  }
+  function renderVerifyResult(res, fileName, fileSize) {
+    var body = $('verifyBody');
+    if (!res || !res.valid) {
+      body.innerHTML = '<div class="verify-card is-invalid">' +
+        '<div class="verify-banner is-invalid"><span class="v-icon">' + verifyShieldBad + '</span><div><h4>验证失败 · 签名无效或文件已被修改</h4>' +
+        '<p>该文件未通过数字签名或内容完整性校验，不能作为有效的核对完成证明。</p></div></div>' +
+        '<div class="verify-reason">失败原因：' + esc((res && res.reason) || '未知错误') + '</div>' +
+        '<div class="verify-note">文件：' + esc(fileName || '—') + (fileSize ? '（' + formatCount(fileSize) + ' 字节）' : '') +
+        '<br>可能原因：PDF 在签发后被修改（包括正文、数字、图片、元数据或签名域），或文件不是由本工具在线签发的。</div>' +
+        '</div>';
+      return;
+    }
+    var s = res.summary || null;
+    var subjectText = [res.subject && res.subject.org, res.subject && res.subject.cn].filter(Boolean).join(' / ') || '—';
+    var timeVal = res.signingTime instanceof Date && !isNaN(res.signingTime.getTime())
+      ? Core.formatDateTime(res.signingTime.getTime()) : (s && s.issuedAtText) || '—';
+    var html = '<div class="verify-card is-valid">' +
+      '<div class="verify-banner"><span class="v-icon">' + verifyShieldOk + '</span><div><h4>数字签名有效 · 文件未被篡改</h4>' +
+      '<p>已用文件内嵌证书公钥验证 PKCS#7 签名，并通过 SHA-256 摘要校验（覆盖签名域以外的全部字节）。</p></div></div>';
+    if (s) {
+      var src = s.sources || {};
+      html += '<div class="verify-summary">' +
+        '<span>已核对<b>' + formatCount(s.result && s.result.matchedRows) + ' / ' + formatCount(s.ledger && s.ledger.total) + '</b></span>' +
+        '<span>扫码识别<b>' + formatCount(src.scanCodes) + ' 个 · ' + formatCount(src.scanEvents) + ' 次</b></span>' +
+        '<span>手动输入<b>' + formatCount(src.manualCodes) + ' 个 · ' + formatCount(src.manualEvents) + ' 次</b></span>' +
+        '<span>手工标记<b>' + formatCount(src.toggleCodes) + ' 个</b></span>' +
+        '<span>异常条码<b>' + formatCount(s.anomalies && s.anomalies.codeCount) + ' 种 · ' + formatCount(s.anomalies && s.anomalies.scanCount) + ' 次</b></span>' +
+        '</div>';
+    }
+    html += '<div class="verify-grid">' +
+      verifyItem('签发主体', subjectText) +
+      verifyItem('签发时间', timeVal) +
+      verifyItem('文档编号', (s && s.docId) || '—') +
+      verifyItem('台账', s ? (s.ledger.fileName + (s.ledger.sheetName ? ' · ' + s.ledger.sheetName : '')) : '—') +
+      verifyItem('核对结果', s ? ('已核对 ' + formatCount(s.result.matchedRows) + ' 条 / 共 ' + formatCount(s.ledger.total) + ' 条 · 未核对 ' + formatCount(s.result.unmatchedRows) + ' 条') : '—', { full: true }) +
+      verifyItem('核对方式明细', s ? ('扫码识别（连扫 ' + formatCount(s.sources.cameraEvents) + ' 次 / 拍照 ' + formatCount(s.sources.photoEvents) + ' 次） ' + formatCount(s.sources.scanCodes) + ' 个编号；手动输入 ' + formatCount(s.sources.manualCodes) + ' 个编号 / ' + formatCount(s.sources.manualEvents) + ' 次；手工标记 ' + formatCount(s.sources.toggleCodes) + ' 个编号' + ((s.sources.legacyEvents || 0) > 0 ? '；旧版未区分来源 ' + formatCount(s.sources.legacyEvents) + ' 次' : '')) : '—', { full: true }) +
+      verifyItem('异常条码', s ? (formatCount(s.anomalies.codeCount) + ' 种 · 共扫到 ' + formatCount(s.anomalies.scanCount) + ' 次；重复识别 ' + formatCount(s.duplicateEvents || 0) + ' 次') : '—', { full: true }) +
+      verifyItem('经办人', (s && s.operator) || '—') +
+      verifyItem('签名算法', res.signatureAlgorithm || '—') +
+      verifyItem('证书 SHA-256 指纹', res.certFingerprintGrouped || AssetPdfSign.groupFingerprint(res.certFingerprint), { full: true, mono: true }) +
+      verifyItem('PDF 内容 SHA-256 摘要', res.documentDigest || '—', { full: true, mono: true }) +
+      '</div>';
+    html += '<div class="verify-note">文件：' + esc(fileName || '—') + '（' + formatCount(fileSize || res.fileSize || 0) + ' 字节，签名覆盖 ' + formatCount(res.signedBytes || 0) + ' 字节）' +
+      '<br>内嵌证书为平台自签名证书（自签发证书，非公共 CA 签发）。验签通过说明文件确由持有该证书私钥的在线签发服务签发、且签发后内容完整未被修改；请同时核对签发主体与证书指纹是否与官方公布的一致。' +
+      '</div></div>';
+    body.innerHTML = html;
+  }
+  async function verifyPdfFile(file) {
+    if (!file) return;
+    var bytes;
+    try { bytes = new Uint8Array(await file.arrayBuffer()); }
+    catch (e) {
+      renderVerifyResult({ valid: false, reason: '读取文件失败，请重试' }, file.name, file.size);
+      openModal('verifyModal');
+      return;
+    }
+    var res;
+    try { res = await AssetPdfSign.verifyPdf(bytes); }
+    catch (e) { res = { valid: false, reason: (e && e.message) || '验签过程异常' }; }
+    renderVerifyResult(res, file.name, bytes.length);
+    openModal('verifyModal');
   }
 
   /* ================= 异常清单弹窗 ================= */
@@ -1629,6 +1853,20 @@
   /* ================= 绑定事件 ================= */
   function bindEvents() {
     bindModalEvents();
+
+    $('btnExportSignedPdf').addEventListener('click', openSignModal);
+    $('btnIssueSignedPdf').addEventListener('click', doIssueSignedPdf);
+    $('btnVerifyFromSign').addEventListener('click', function () {
+      closeModal('signModal');
+      $('verifyPdfInput').click();
+    });
+    $('btnVerifyPdf').addEventListener('click', function () { $('verifyPdfInput').click(); });
+    $('btnVerifyAnother').addEventListener('click', function () { $('verifyPdfInput').click(); });
+    $('verifyPdfInput').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      try { e.target.value = ''; } catch (e2) {}
+      if (f) verifyPdfFile(f);
+    });
 
     $('btnImport').addEventListener('click', openImportSourceModal);
     $('btnEmptyImport').addEventListener('click', openImportSourceModal);
@@ -1787,7 +2025,10 @@
     prefetchEngine();
 
     if (!window.__ASSET_SINGLE_FILE__ && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      navigator.serviceWorker.register('sw.js').catch(function (err) { console.warn('Service Worker 注册失败', err); });
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        // 主动检查一次更新，让长期打开的标签页也能尽快拿到新版本
+        try { if (reg && typeof reg.update === 'function') reg.update().catch(function () {}); } catch (e) {}
+      }).catch(function (err) { console.warn('Service Worker 注册失败', err); });
     }
   }
 
@@ -1798,7 +2039,10 @@
     handleScanText: handleScanText,
     decodePhoto: Tools.decodePhoto,
     client: client,
-    beginImport: beginImport
+    beginImport: beginImport,
+    openSignModal: openSignModal,
+    verifyPdfFile: verifyPdfFile,
+    getSigningInfo: function () { return signingInfo; }
   };
 
   init();

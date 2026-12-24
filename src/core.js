@@ -5,7 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var APP_VERSION = '1.3.0';
+  var APP_VERSION = '1.4.0';
   var UNDO_LIMIT = 20;
   var indexCache = new WeakMap();
 
@@ -427,6 +427,38 @@
     if (state.undoStack.length > UNDO_LIMIT) state.undoStack.splice(0, state.undoStack.length - UNDO_LIMIT);
   }
 
+  function cloneScanEntry(entry) {
+    if (!entry) return entry;
+    var out = { count: entry.count, firstAt: entry.firstAt, lastAt: entry.lastAt, format: entry.format || '' };
+    if (entry.manual) out.manual = true;
+    if (entry.source) out.source = entry.source;
+    if (entry.sources && typeof entry.sources === 'object') out.sources = Object.assign({}, entry.sources);
+    return out;
+  }
+
+  // 单条已核对记录的来源计数：新记录用 sources；旧版只有 manual 标记或没有来源信息。
+  function normalizeScanSources(entry) {
+    var out = {};
+    if (entry && entry.sources && typeof entry.sources === 'object') {
+      Object.keys(entry.sources).forEach(function (k) {
+        var n = Number(entry.sources[k]) || 0;
+        if (n > 0) out[k] = n;
+      });
+      if (Object.keys(out).length) return out;
+    }
+    var count = entry && entry.count ? entry.count : 1;
+    if (entry && entry.manual) { out['manual-toggle'] = count; return out; }
+    out.legacy = count;
+    return out;
+  }
+
+  function addScanSource(previous, source, isFirst) {
+    var out = isFirst ? {} : normalizeScanSources(previous);
+    var key = source || 'camera';
+    out[key] = (out[key] || 0) + 1;
+    return out;
+  }
+
   function recordScan(state, rawCode, meta) {
     meta = meta || {};
     var code = normalizeCode(rawCode);
@@ -475,15 +507,19 @@
     if (matchedRows) {
       var prev = state.scans[code];
       if (prev) {
-        var before = { count: prev.count, firstAt: prev.firstAt, lastAt: prev.lastAt, manual: !!prev.manual, format: prev.format || '' };
-        state.scans[code] = Object.assign({}, before, { count: prev.count + 1, lastAt: now, format: format || prev.format || '' });
+        var before = cloneScanEntry(prev);
+        // 记录每次核对来源（连扫/拍照/手动输入），供签发核对证明时分类统计
+        state.scans[code] = Object.assign({}, before, {
+          count: prev.count + 1, lastAt: now, format: format || prev.format || '',
+          sources: addScanSource(prev, source, false)
+        });
         result = {
           code: code, kind: 'duplicate', count: prev.count + 1, firstAt: prev.firstAt,
           at: now, atText: formatDateTime(now), format: format || prev.format || '', source: source, rowCount: matchedRows.length
         };
         pushUndo(state, { type: 'duplicate', code: code, before: before, prevLastResult: prevLastResult });
       } else {
-        state.scans[code] = { count: 1, firstAt: now, lastAt: now, format: format };
+        state.scans[code] = { count: 1, firstAt: now, lastAt: now, format: format, sources: addScanSource(null, source, true) };
         result = {
           code: code, kind: 'match', count: 1, firstAt: now, at: now, atText: formatDateTime(now),
           format: format, source: source, rowCount: matchedRows.length
@@ -549,13 +585,13 @@
     now = typeof now === 'number' ? now : Date.now();
     var prevLast = state.lastResult || null;
     if (state.scans[code]) {
-      var before = Object.assign({}, state.scans[code]);
+      var before = cloneScanEntry(state.scans[code]);
       delete state.scans[code];
       pushUndo(state, { type: 'manual-off', code: code, before: before, prevLastResult: prevLast });
       state.lastResult = (prevLast && prevLast.code !== code) ? prevLast : null;
       return { ok: true, checked: false, code: code };
     }
-    state.scans[code] = { count: 1, firstAt: now, lastAt: now, manual: true, format: '' };
+    state.scans[code] = { count: 1, firstAt: now, lastAt: now, manual: true, format: '', sources: { 'manual-toggle': 1 } };
     pushUndo(state, { type: 'manual-on', code: code, prevLastResult: prevLast });
     state.lastResult = {
       code: code, kind: 'match', count: 1, firstAt: now, at: now, atText: formatDateTime(now),
@@ -568,7 +604,7 @@
     var code = normalizeCode(rawCode);
     var rec = state && state.scans ? state.scans[code] : null;
     if (!rec) return { ok: false, message: '没有找到这条记录' };
-    var before = Object.assign({}, rec);
+    var before = cloneScanEntry(rec);
     var prevLast = state.lastResult || null;
     delete state.scans[code];
     pushUndo(state, { type: 'record-delete', code: code, before: before, prevLastResult: prevLast });
@@ -696,6 +732,114 @@
       scanTotal: scanTotal,
       duplicateRowCount: Math.max(0, total - byCode.size),
       undoCount: (state.undoStack || []).length
+    };
+  }
+
+  // 核对证明所需的分来源统计：按编号记录的事件来源（连扫/拍照/手动输入/手工标记）。
+  function getAuditStats(state) {
+    var stats = getStats(state);
+    var scans = (state && state.scans) || {};
+    var codes = Object.keys(scans);
+    var events = { camera: 0, photo: 0, manual: 0, 'manual-toggle': 0, legacy: 0 };
+    var sets = { camera: {}, photo: {}, manual: {}, 'manual-toggle': {}, legacy: {} };
+    var duplicateEvents = 0;
+    for (var i = 0; i < codes.length; i++) {
+      var code = codes[i];
+      var entry = scans[code] || {};
+      var bySource = normalizeScanSources(entry);
+      Object.keys(bySource).forEach(function (key) {
+        var n = bySource[key] || 0;
+        if (n <= 0) return;
+        if (!(key in events)) { events[key] = 0; sets[key] = {}; }
+        events[key] += n;
+        sets[key][code] = true;
+      });
+      duplicateEvents += Math.max(0, (entry.count || 0) - 1);
+    }
+    var scannerSet = {};
+    Object.keys(sets.camera).forEach(function (k) { scannerSet[k] = true; });
+    Object.keys(sets.photo).forEach(function (k) { scannerSet[k] = true; });
+    return {
+      total: stats.total,
+      uniqueCodes: stats.uniqueCodes,
+      matchedRows: stats.matchedRows,
+      matchedCodes: codes.length,
+      unmatchedRows: stats.unmatchedRows,
+      progress: stats.progress,
+      complete: stats.total > 0 && stats.unmatchedRows === 0,
+      cameraEvents: events.camera,
+      photoEvents: events.photo,
+      scanEvents: events.camera + events.photo,
+      scanCodes: Object.keys(scannerSet).length,
+      manualEvents: events.manual,
+      manualCodes: Object.keys(sets.manual).length,
+      toggleEvents: events['manual-toggle'],
+      toggleCodes: Object.keys(sets['manual-toggle']).length,
+      legacyEvents: events.legacy,
+      legacyCodes: Object.keys(sets.legacy).length,
+      unknownCodes: stats.unknownCodes,
+      unknownScans: stats.unknownScans,
+      duplicateEvents: duplicateEvents,
+      undoCount: stats.undoCount
+    };
+  }
+
+  // 生成可签名的核对证明摘要（写入 PDF 可见内容与 PDF 签名域元数据）。
+  function buildAuditPayload(state, meta) {
+    meta = meta || {};
+    if (!state || !state.ledger) throw new Error('未导入台账，不能生成核对证明');
+    var audit = getAuditStats(state);
+    if (!audit.complete) throw new Error('还有 ' + audit.unmatchedRows + ' 条资产未核对，全部完成后才能签发');
+    var issuedAt = typeof meta.issuedAt === 'number' ? meta.issuedAt : Date.now();
+    var ledger = state.ledger;
+    var allUnknown = getUnknownList(state);
+    var listedUnknown = allUnknown.slice(0, 200);
+    return {
+      schema: 'asset-check-audit/v1',
+      docId: meta.docId || '',
+      issuedAt: issuedAt,
+      issuedAtText: formatDateTime(issuedAt),
+      issuer: meta.issuer || '',
+      signingService: meta.signingService || '',
+      operator: meta.operator || '',
+      appVersion: APP_VERSION,
+      ledger: {
+        fileName: ledger.fileName || '未命名台账',
+        sheetName: ledger.sheetName || '',
+        importedAtText: formatDateTime(ledger.importedAt),
+        presetId: ledger.presetId || '',
+        total: audit.total,
+        uniqueCodes: audit.uniqueCodes
+      },
+      result: {
+        matchedRows: audit.matchedRows,
+        matchedCodes: audit.matchedCodes,
+        unmatchedRows: audit.unmatchedRows,
+        completionPct: audit.total ? Math.round(audit.progress * 10000) / 100 : 0,
+        completed: true
+      },
+      sources: {
+        scanCodes: audit.scanCodes,
+        scanEvents: audit.scanEvents,
+        cameraEvents: audit.cameraEvents,
+        photoEvents: audit.photoEvents,
+        manualCodes: audit.manualCodes,
+        manualEvents: audit.manualEvents,
+        toggleCodes: audit.toggleCodes,
+        toggleEvents: audit.toggleEvents,
+        legacyCodes: audit.legacyCodes,
+        legacyEvents: audit.legacyEvents
+      },
+      anomalies: {
+        codeCount: audit.unknownCodes,
+        scanCount: audit.unknownScans,
+        list: listedUnknown.map(function (u) {
+          return { code: u.code, count: u.count, firstAtText: u.firstAtText, lastAtText: u.lastAtText, format: u.format || '' };
+        }),
+        truncated: allUnknown.length > listedUnknown.length
+      },
+      duplicateEvents: audit.duplicateEvents,
+      undoCount: audit.undoCount
     };
   }
 
@@ -876,6 +1020,8 @@
     buildRecordWorkbook: buildRecordWorkbook,
     recordCsv: recordCsv,
     getStats: getStats,
+    getAuditStats: getAuditStats,
+    buildAuditPayload: buildAuditPayload,
     filterRows: filterRows,
     getUnknownList: getUnknownList,
     buildExportData: buildExportData,

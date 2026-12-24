@@ -1,0 +1,25 @@
+[Unit]
+Description=Asset Check Online Signing Service
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/asset-sign
+Environment=HOST=127.0.0.1
+Environment=PORT=8795
+Environment=DATA_DIR=/opt/asset-sign/data
+Environment=SIGN_ORG=星火智造
+Environment=SIGN_CN=在线签发服务
+ExecStart=/usr/local/bin/node /opt/asset-sign/server.mjs
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+ReadWritePaths=/opt/asset-sign/data
+
+[Install]
+WantedBy=multi-user.target

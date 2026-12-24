@@ -10,6 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
+const SIGN_ORIGIN = (process.env.ASSET_SIGN_ORIGIN || '').replace(/\/+$/, '');
 const OPEN_BROWSER = process.argv.includes('--open');
 
 const MIME = {
@@ -49,6 +50,27 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/healthz') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ ok: true, app: 'asset-check-assistant', version: '1.0.0' }));
+      return;
+    }
+    // 本地开发：把 /api/* 代理到在线签发服务（生产环境由 Nginx 代理到同一后端）
+    if (SIGN_ORIGIN && url.pathname.startsWith('/api/')) {
+      const target = new URL(url.pathname + url.search, SIGN_ORIGIN);
+      const proxyHeaders = { 'x-real-ip': req.socket.remoteAddress || '' };
+      if (req.headers['content-type']) proxyHeaders['content-type'] = req.headers['content-type'];
+      if (req.headers['content-length']) proxyHeaders['content-length'] = req.headers['content-length'];
+      const upstream = http.request({
+        protocol: target.protocol, hostname: target.hostname, port: target.port,
+        method: req.method, path: target.pathname + target.search,
+        headers: proxyHeaders
+      }, (up) => {
+        res.writeHead(up.statusCode || 502, up.headers);
+        up.pipe(res);
+      });
+      upstream.on('error', () => {
+        if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, message: '在线签发服务不可用' }));
+      });
+      req.pipe(upstream);
       return;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') {

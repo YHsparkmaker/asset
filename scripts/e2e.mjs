@@ -86,8 +86,30 @@ async function uploadPhoto(page, file) {
 const browserPath = findBrowser();
 const port = await freePort();
 const base = `http://127.0.0.1:${port}`;
+// 启动本地“在线签发服务”供端到端测试（真实 RSA-2048 + X.509 + PKCS#7）
+const signPort = await freePort();
+const signOrigin = `http://127.0.0.1:${signPort}`;
+const signDataDir = path.join(os.tmpdir(), 'asset-sign-e2e-' + process.pid);
+await fsp.rm(signDataDir, { recursive: true, force: true });
+const signServer = spawn(process.execPath, [path.join(root, 'sign-service', 'server.mjs')], {
+  cwd: root,
+  env: { ...process.env, PORT: String(signPort), HOST: '127.0.0.1', DATA_DIR: signDataDir, SIGN_ORG: '星火智造', SIGN_CN: '在线签发服务' },
+  stdio: ['ignore', 'pipe', 'pipe']
+});
+let signServerLog = '';
+signServer.stdout.on('data', d => { signServerLog += d.toString(); });
+signServer.stderr.on('data', d => { signServerLog += d.toString(); });
+let signReady = false;
+for (let i = 0; i < 100; i++) {
+  try {
+    const r = await fetch(signOrigin + '/api/health');
+    if (r.ok) { const j = await r.json(); if (j.ok) { signReady = true; break; } }
+  } catch (e) {}
+  await new Promise(r => setTimeout(r, 100));
+}
+if (!signReady) { console.error('在线签发测试服务启动失败：\n' + signServerLog); signServer.kill(); process.exit(1); }
 const server = spawn(process.execPath, [path.join(root, 'server.mjs')], {
-  cwd: root, env: { ...process.env, PORT: String(port), HOST: '0.0.0.0' }, stdio: ['ignore', 'pipe', 'pipe']
+  cwd: root, env: { ...process.env, PORT: String(port), HOST: '0.0.0.0', ASSET_SIGN_ORIGIN: signOrigin }, stdio: ['ignore', 'pipe', 'pipe']
 });
 let serverLog = '';
 server.stdout.on('data', d => { serverLog += d.toString(); });
@@ -358,6 +380,120 @@ try {
   });
 
   // 1. 桌面端主流程
+  await check('在线签发防篡改 PDF：完成前禁用 → 全部核对完成 → 在线签发 → 验签有效 → 篡改后失败', async () => {
+    const signBrowser = await chromium.launch({ executablePath: browserPath, headless: true });
+    const context = await signBrowser.newContext({ viewport: { width: 1280, height: 980 }, locale: 'zh-CN', acceptDownloads: true });
+    const page = await context.newPage();
+    const errors = trackErrors(page);
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await page.locator('#ledgerFile').setInputFiles(path.join(root, 'examples', '示例台账_带标题行.csv'));
+    await page.locator('#importModal').waitFor({ state: 'visible' });
+    await page.locator('#btnConfirmImport').click();
+    await page.locator('#workspace').waitFor({ state: 'visible' });
+    eq(await page.locator('#statTotal').innerText(), '5');
+
+    // 未核对完成：导出弹窗里签发按钮禁用并提示剩余数量
+    await page.locator('#btnExport').click();
+    await page.locator('#exportModal').waitFor({ state: 'visible' });
+    assert(await page.locator('#btnExportSignedPdf').isVisible(), '核对模式下应显示签发 PDF 入口');
+    eq(await page.locator('#btnExportSignedPdf').isDisabled(), true, '未全部核对完成时不能签发');
+    assert((await page.locator('#exportSignHint').innerText()).includes('还剩 5 条未核对'), '应提示未核对数量');
+    await page.locator('#exportModal .modal-foot [data-close]').click();
+
+    // 拍照识别 monitor 两次：首次核对 + 重复扫描
+    await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));
+    await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));
+    eq(await page.locator('#resultCard').getAttribute('data-state'), 'duplicate');
+    // 手动输入两个台账编号 + 一个异常编号
+    await page.locator('#btnManual').click();
+    await page.locator('#manualInput').fill('1003047181\n1003050269\nBAD-2026-001');
+    await page.locator('#manualForm button[type=submit]').click();
+    await page.waitForTimeout(220);
+    // 手工标记剩余两行
+    await page.locator('#ledgerList [data-toggle-code="1003050270"]').click();
+    await page.waitForTimeout(120);
+    await page.locator('#ledgerList [data-toggle-code="1003050271"]').click();
+    await page.waitForTimeout(140);
+    eq(await page.locator('#statMatched').innerText(), '5');
+    eq(await page.locator('#statUnmatched').innerText(), '0');
+    eq(await page.locator('#statUnknown').innerText(), '1');
+
+    await page.locator('#btnExport').click();
+    await page.locator('#exportModal').waitFor({ state: 'visible' });
+    assert(await page.locator('#btnExportSignedPdf').isEnabled(), '全部核对完成后应可签发');
+    assert((await page.locator('#exportSignHint').innerText()).includes('全部已核对'), '应提示全部已核对');
+    await page.locator('#btnExportSignedPdf').click();
+    await page.locator('#signModal').waitFor({ state: 'visible' });
+    await page.waitForFunction(() => {
+      var box = document.querySelector('#signServiceBox');
+      return box.classList.contains('is-ok') || box.classList.contains('is-error');
+    }, null, { timeout: 15000 });
+    assert(await page.locator('#signServiceBox').evaluate(el => el.classList.contains('is-ok')), '在线签发服务应可用：' + await page.locator('#signServiceText').innerText());
+    const svcText = await page.locator('#signServiceText').innerText();
+    assert(svcText.includes('星火智造') && svcText.includes('在线签发服务'), '应显示在线签发主体：' + svcText);
+    const sumText = await page.locator('#signSummary').innerText();
+    assert(sumText.includes('5 / 5') && sumText.includes('1 个编号') && sumText.includes('1 种'), '签发预览应显示分类统计：' + sumText);
+
+    // 经办人为空时提示
+    await page.locator('#signOperator').fill('');
+    await page.locator('#btnIssueSignedPdf').click();
+    await page.waitForTimeout(160);
+    assert((await page.locator('#signNote').innerText()).includes('经办人'), '未填经办人应提示');
+    await page.locator('#signOperator').fill('张老师');
+    await page.screenshot({ path: path.join(shotDir, 'sign-modal.png') });
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 45000 }),
+      page.locator('#btnIssueSignedPdf').click()
+    ]);
+    const suggested = download.suggestedFilename();
+    assert(/^资产核对完成证明_\d{8}_\d{4}\.pdf$/.test(suggested), '文件名格式应正确：' + suggested);
+    const pdfPath = path.join(os.tmpdir(), 'asset-signed-' + process.pid + '.pdf');
+    await download.saveAs(pdfPath);
+    const pdfBytes = await fsp.readFile(pdfPath);
+    assert(pdfBytes.length > 30000, 'PDF 应包含完整页面图像，实际大小：' + pdfBytes.length);
+    eq(pdfBytes.subarray(0, 8).toString('latin1'), '%PDF-1.7');
+    const pdfText = pdfBytes.toString('latin1');
+    assert(pdfText.includes('/SubFilter /adbe.pkcs7.detached') && pdfText.includes('/AuditSummary'), 'PDF 应带 PKCS#7 签名域与审计元数据');
+    await page.locator('#signModal').waitFor({ state: 'hidden' });
+
+    // 页脚“验证签发 PDF”上传原文件：验签有效并显示统计
+    await page.locator('#verifyPdfInput').setInputFiles(pdfPath);
+    await page.locator('#verifyModal').waitFor({ state: 'visible' });
+    const okText = await page.locator('#verifyBody').innerText();
+    const okNorm = okText.replace(/\s+/g, ' ');
+    assert(okText.includes('数字签名有效') && okText.includes('文件未被篡改'), '原始 PDF 验签应有效：' + okText.slice(0, 160));
+    assert(okText.includes('星火智造') && okText.includes('在线签发服务') && okText.includes('张老师'), '验签结果应显示签发主体与经办人');
+    assert(okNorm.includes('已核对 5 条 / 共 5 条') && okNorm.includes('未核对 0 条'), '验签结果应显示核对数量');
+    assert(okNorm.includes('手动输入 2 个编号 / 2 次') && okNorm.includes('手工标记 2 个编号') && okNorm.includes('异常条码 1 种'), '验签结果应显示手动/手工/异常统计：' + okNorm);
+    assert(okNorm.includes('扫码识别（连扫 0 次 / 拍照 2 次） 1 个编号'), '验签结果应显示扫码/拍照统计：' + okNorm);
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(shotDir, 'verify-valid.png') });
+    await page.locator('#verifyModal .modal-foot [data-close]').click();
+
+    // 篡改元数据（改一个字符）：验签必须失败
+    const tampered = Buffer.from(pdfBytes);
+    const idx = tampered.indexOf(Buffer.from('/AuditId ('));
+    assert(idx > 0, '应能定位 PDF 元数据');
+    const pos = idx + '/AuditId ('.length + 3;
+    tampered[pos] = tampered[pos] === 0x30 ? 0x31 : 0x30;
+    const tamperPath = path.join(os.tmpdir(), 'asset-tampered-' + process.pid + '.pdf');
+    await fsp.writeFile(tamperPath, tampered);
+    await page.locator('#verifyPdfInput').setInputFiles(tamperPath);
+    await page.waitForFunction(() => document.querySelector('#verifyBody').innerText.includes('验证失败'), null, { timeout: 12000 });
+    const badText = await page.locator('#verifyBody').innerText();
+    assert(badText.includes('验证失败') && badText.includes('不匹配'), '篡改 PDF 后验签应失败并提示摘要不匹配：' + badText.slice(0, 200));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(shotDir, 'verify-tampered.png') });
+    // 再验证原始文件仍有效
+    await page.locator('#verifyPdfInput').setInputFiles(pdfPath);
+    await page.waitForFunction(() => document.querySelector('#verifyBody').innerText.includes('数字签名有效'), null, { timeout: 12000 });
+    eq(errors.length, 0, '在线签发 / 验签不应有 JS 错误：' + errors.join(' | '));
+    await context.close();
+    await signBrowser.close();
+    await fsp.rm(pdfPath, { force: true }).catch(() => {});
+    await fsp.rm(tamperPath, { force: true }).catch(() => {});
+  });
+
   await check('桌面端：Excel 导入 → 两张标签照片识别 → 重复扫描 → 手工/撤销 → 导出 → 刷新持久化 → 替换与重置', async () => {
     browser = await chromium.launch({ executablePath: browserPath, headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, locale: 'zh-CN', acceptDownloads: true });
@@ -704,6 +840,8 @@ try {
 } finally {
   if (browser) await browser.close().catch(() => {});
   server.kill();
+  signServer.kill();
+  await fsp.rm(signDataDir, { recursive: true, force: true }).catch(() => {});
   await fsp.rm(y4m, { force: true }).catch(() => {});
 }
 

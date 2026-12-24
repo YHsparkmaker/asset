@@ -336,6 +336,67 @@ test('记录模式：撤销、删除与清空记录均可回退；导出结构�
   assert(Core.recordExportFileName(1766460010000, 'xlsx').startsWith('资产扫码记录_'));
 });
 
+test('核对证明统计：来源分类（扫码/手动/手工标记/旧版）、异常与签发前置条件', () => {
+  const s = Core.createState(ledger);
+  let threw = false;
+  try { Core.buildAuditPayload(s, { issuedAt: 1000 }); } catch (e) { threw = /未核对/.test(e.message); }
+  eq(threw, true, '未全部核对时不得生成证明摘要');
+  Core.recordScan(s, '1003050268', { now: 100, source: 'camera' });
+  Core.recordScan(s, '1003050268', { now: 200, source: 'camera' });
+  Core.recordScan(s, '1003047181', { now: 300, source: 'photo' });
+  Core.recordScan(s, '1003050269', { now: 400, source: 'manual' });
+  Core.recordScan(s, '1003050270', { now: 500, source: 'manual' });
+  Core.recordScan(s, 'BAD-001', { now: 600, source: 'manual' });
+  Core.toggleChecked(s, '00120', 700);
+  Core.recordScan(s, '1003050271', { now: 800, source: 'manual' });
+  const a = Core.getAuditStats(s);
+  eq(a.complete, true);
+  eq(a.matchedRows, 7);
+  eq(a.unmatchedRows, 0);
+  eq(a.matchedCodes, 6, '重复编号两行共用 1 个已核对编号');
+  eq(a.cameraEvents, 2); eq(a.photoEvents, 1); eq(a.scanEvents, 3); eq(a.scanCodes, 2);
+  eq(a.manualEvents, 3); eq(a.manualCodes, 3);
+  eq(a.toggleEvents, 1); eq(a.toggleCodes, 1);
+  eq(a.legacyEvents, 0);
+  eq(a.unknownCodes, 1); eq(a.unknownScans, 1);
+  eq(a.duplicateEvents, 1);
+  const p = Core.buildAuditPayload(s, { issuedAt: 1766460000000, docId: 'AC-TEST-1', issuer: '签发主体', signingService: '在线签发', operator: '张老师' });
+  eq(p.schema, 'asset-check-audit/v1');
+  eq(p.docId, 'AC-TEST-1');
+  eq(p.ledger.total, 7);
+  eq(p.result.matchedRows, 7); eq(p.result.unmatchedRows, 0); eq(p.result.completed, true); eq(p.result.completionPct, 100);
+  eq(p.sources.scanCodes, 2); eq(p.sources.scanEvents, 3);
+  eq(p.sources.manualCodes, 3); eq(p.sources.manualEvents, 3);
+  eq(p.sources.toggleCodes, 1); eq(p.sources.toggleEvents, 1);
+  eq(p.anomalies.codeCount, 1); eq(p.anomalies.scanCount, 1); eq(p.anomalies.list[0].code, 'BAD-001');
+  eq(p.operator, '张老师');
+
+  // 重复拍照后再撤销：来源计数与重复次数恢复
+  Core.recordScan(s, '1003047181', { now: 900, source: 'photo' });
+  eq(s.scans['1003047181'].sources.photo, 2);
+  eq(Core.getAuditStats(s).photoEvents, 2);
+  Core.undoLast(s);
+  eq(s.scans['1003047181'].sources.photo, 1);
+  eq(Core.getAuditStats(s).photoEvents, 1);
+  eq(Core.getAuditStats(s).duplicateEvents, 1);
+  // 撤销手工标记：manual-off 恢复后计入手工标记
+  Core.toggleChecked(s, '00120', 1000);
+  eq(Core.getAuditStats(s).complete, false);
+  Core.undoLast(s);
+  eq(Core.getAuditStats(s).toggleCodes, 1);
+  eq(Core.getAuditStats(s).complete, true);
+
+  // 旧版记录（无 sources 字段）：普通记录归为“未区分来源”，manual 归为手工标记
+  const legacy = Core.createState(ledger);
+  legacy.scans['1003050268'] = { count: 2, firstAt: 1, lastAt: 2, format: '' };
+  legacy.scans['1003050271'] = { count: 1, firstAt: 1, lastAt: 2, format: '' };
+  legacy.scans['1003047181'] = { count: 1, firstAt: 1, lastAt: 2, format: '', manual: true };
+  const la = Core.getAuditStats(legacy);
+  eq(la.legacyEvents, 3); eq(la.legacyCodes, 2);
+  eq(la.toggleEvents, 1); eq(la.toggleCodes, 1);
+  eq(la.scanEvents, 0);
+});
+
 test('性能：台账 5000 行时记录 2000 次扫码并统计', () => {
   const rows = [['资产编号', '资产名称', '存放地点']];
   for (let i = 0; i < 5000; i++) rows.push([String(1000000000 + i), '设备' + i, '综合楼' + (i % 50)]);

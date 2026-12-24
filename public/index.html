@@ -229,14 +229,17 @@
   </main>
 
   <footer class="footer">
-    <span>资产盘点助手 v1.3.0</span>
+    <span>资产盘点助手 v1.4.0</span>
     <span class="dot">·</span>
     <button type="button" id="btnHelpFooter" class="link-btn">使用说明</button>
+    <span class="dot">·</span>
+    <button type="button" id="btnVerifyPdf" class="link-btn">验证签发 PDF</button>
     <span class="dot">·</span>
     <span>本地处理，保护学校资产数据</span>
   </footer>
 
   <!-- 隐藏的文件输入 -->
+  <input type="file" id="verifyPdfInput" accept=".pdf,application/pdf" hidden>
   <input type="file" id="ledgerFile" accept=".xlsx,.xls,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden>
   <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
   <input type="file" id="galleryInput" accept="image/*" hidden>
@@ -340,6 +343,11 @@
           <span class="export-copy"><strong>完整 Excel 工作簿 <em>推荐</em></strong><small>含“核对汇总、台账核对结果、未核对清单、异常条码”4 个工作表</small></span>
           <svg class="export-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v12m0 0 4.5-4.5M12 16l-4.5-4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
+        <button type="button" class="export-option" id="btnExportSignedPdf" hidden>
+          <span class="export-icon export-icon-signed"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 4.5 6v5.2c0 4.5 3 8.3 7.5 9.8 4.5-1.5 7.5-5.3 7.5-9.8V6L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.6 12.2 2.3 2.3 4.5-4.9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="export-copy"><strong>签发防篡改 PDF 证明 <em>在线签发</em></strong><small id="exportSignHint">全部核对完成后可签发（含核对 / 手动输入 / 异常统计与数字签名）</small></span>
+          <svg class="export-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
         <button type="button" class="export-option" id="btnExportUnknownCsv">
           <span class="export-icon export-icon-amber"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 2.8 19h18.4L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9.5v4.5M12 16.5v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
           <span class="export-copy"><strong>仅异常条码 CSV</strong><small>把扫描到但台账中找不到的编号单独给同事复核</small></span>
@@ -348,6 +356,50 @@
         <p class="export-note" id="exportNote">导出不会清空核对记录。换手机或清理浏览器前，建议先导出一份留档。</p>
       </div>
       <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close="exportModal">关闭</button></div>
+    </div>
+  </div>
+
+  <!-- 在线签发防篡改 PDF -->
+  <div class="modal-layer" id="signModal" hidden role="dialog" aria-modal="true" aria-labelledby="signTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3 id="signTitle">签发防篡改 PDF 证明</h3><p>内容在本机生成，数字签名由在线签发服务完成</p></div>
+        <button type="button" class="modal-close" data-close="signModal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="sign-summary" id="signSummary"></div>
+        <div class="form-grid sign-fields">
+          <label class="field field-strong" for="signOperator"><span>经办人 <i>显示在证明上</i></span><input type="text" id="signOperator" maxlength="40" placeholder="例如：张老师" autocomplete="off"></label>
+        </div>
+        <div class="sign-service" id="signServiceBox">
+          <span class="sign-service-dot" aria-hidden="true"></span>
+          <div id="signServiceText">正在连接在线签发服务…</div>
+        </div>
+        <p class="form-help">仅全部核对完成后可签发。证明写明台账总数、已核对数、连扫/拍照/手动输入/手工标记明细、异常条码数量与清单、签发时间与证书指纹等；签发后 PDF 任意内容被修改都会导致验签失败。</p>
+        <div class="import-note" id="signNote"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" id="btnVerifyFromSign">验证已有 PDF</button>
+        <button type="button" class="btn btn-ghost" data-close="signModal">取消</button>
+        <button type="button" class="btn btn-primary" id="btnIssueSignedPdf" disabled>生成并在线签发 PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 验证已签发 PDF -->
+  <div class="modal-layer" id="verifyModal" hidden role="dialog" aria-modal="true" aria-labelledby="verifyTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3 id="verifyTitle">验证已签发 PDF</h3><p>验签仅在本机浏览器完成，PDF 不会上传</p></div>
+        <button type="button" class="modal-close" data-close="verifyModal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="verifyBody"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" id="btnVerifyAnother">验证另一个 PDF</button>
+        <button type="button" class="btn btn-primary" data-close="verifyModal">关闭</button>
+      </div>
     </div>
   </div>
 
@@ -400,7 +452,7 @@
       <div class="modal-body help-body">
         <div class="help-step"><span>1</span><div><strong>直接记录，或导入台账核对</strong><p>未导入台账时默认是<b>记录模式</b>：扫码、拍照或手动输入的编号直接记入记录清单，同一编号重复扫描只累计次数，可随时导出 Excel / CSV。点击“导入台账”可选择本地 .xlsx / .xls / .csv，或从<b>内置导入预设</b>载入（内置“高一责任书 12.21”“高二责任书 12.21”“高三责任书 12.21”，支持按年级、班级、办公室等关键词搜索，选择全部区域或单个区域）；导入后切换为核对模式，工具会自动匹配编号、名称、型号、使用人与责任区域。</p></div></div>
         <div class="help-step"><span>2</span><div><strong>扫码核对</strong><p><b>实时连扫：</b>需要 HTTPS 或电脑本机 localhost 访问，开启后把条码放进取景框，同一张标签一直停留只记一次，移开再扫会提示“重复扫描”。<br><b>拍照识别：</b>局域网 HTTP 也能用，点“拍照识别”直接调用系统相机；照片可以略倾斜，工具会自动裁剪放大并做小角度纠偏。<br><b>手动输入：</b>支持一次粘贴多行编号。</p></div></div>
-        <div class="help-step"><span>3</span><div><strong>导出结果</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
+        <div class="help-step"><span>3</span><div><strong>导出结果 / 签发防篡改 PDF</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。<b>全部核对完成后</b>，可在“导出结果”中<b>在线签发防篡改 PDF 证明</b>：写明已核对数、扫码/拍照识别数、手动输入数、手工标记数、异常条码数与清单等，并由服务器端密钥数字签名；任何修改都会导致验签失败。收到 PDF 后，可点击页脚“验证签发 PDF”上传文件验真（验签在本机完成，文件不上传）。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
         <div class="help-tip"><strong>让识别更快更准</strong><ul><li>让条码占画面宽度约一半，手机与标签尽量平行，对焦清晰后再拍。</li><li>避免反光和手指遮挡；光线不足时可用实时连扫右上角的补光灯。</li><li>优先用“拍照识别”或部署到 HTTPS 后使用实时连扫；识别引擎全部内置于本工具，不依赖外网。</li></ul></div>
       </div>
       <div class="modal-foot"><button type="button" class="btn btn-primary" data-close="helpModal">知道了</button></div>
@@ -427,6 +479,8 @@
   <script src="core.js"></script>
   <script src="decoder.js"></script>
   <script src="presets-data.js"></script>
+  <script src="report.js"></script>
+  <script src="pdf-sign.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
