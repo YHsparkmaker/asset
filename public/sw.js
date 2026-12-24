@@ -1,5 +1,5 @@
 /* 资产盘点助手 Service Worker：缓存应用外壳与识别引擎，支持离线打开。构建时注入版本号。 */
-const CACHE_NAME = 'asset-check-57f8756399c6';
+const CACHE_NAME = 'asset-check-37667b708684';
 const APP_SHELL = [
   './',
   'index.html',

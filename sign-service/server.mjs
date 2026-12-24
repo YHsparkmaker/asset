@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /*
  * 资产盘点助手 · 在线签发服务（零依赖，Node 22+）
- * 职责：持有 RSA-2048 签名私钥与自签名 X.509 证书，只接受“文件摘要 + 签发时间”并返回 PKCS#7 分离签名。
+ * 职责：持有“星火智造 电子签章根证书”签发的 RSA-2048 签名私钥与证书链（根 CA + 签名证书），
+ *       只接受“文件摘要 + 签发时间”并返回 PKCS#7 分离签名；根证书可下载后导入 Acrobat/系统信任。
  * 不接触台账、不保存任何核对数据；私钥不出服务器。
- * 环境变量：HOST(默认 127.0.0.1) PORT(默认 8795) DATA_DIR(默认 ./data) SIGN_ORG SIGN_CN
+ * 环境变量：HOST(默认 127.0.0.1) PORT(默认 8795) DATA_DIR(默认 ./data)
+ *          SIGN_ORG(默认 星火智造) SIGN_CN(签名证书 CN，默认 星火智造) SIGN_ROOT_CN(根证书 CN)
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -17,9 +19,13 @@ const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 8795);
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const ORG = process.env.SIGN_ORG || '星火智造';
-const CN = process.env.SIGN_CN || '在线签发服务';
+const CN = process.env.SIGN_CN || '星火智造';
+const ROOT_ORG = process.env.SIGN_ROOT_ORG || ORG;
+const ROOT_CN = process.env.SIGN_ROOT_CN || (ORG + ' 电子签章根证书');
+const LEAF_DAYS = 3650;
+const ROOT_DAYS = 365 * 15;
 const CERT_DAYS = 3650;
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 const OIDS = {
   sha256: '2.16.840.1.101.3.4.2.1',
@@ -30,7 +36,9 @@ const OIDS = {
   messageDigest: '1.2.840.113549.1.9.4',
   signingTime: '1.2.840.113549.1.9.5',
   basicConstraints: '2.5.29.19',
-  keyUsage: '2.5.29.15'
+  keyUsage: '2.5.29.15',
+  subjectKeyIdentifier: '2.5.29.14',
+  authorityKeyIdentifier: '2.5.29.35'
 };
 
 /* ---------------- DER 构造 ---------------- */
@@ -80,6 +88,7 @@ function oidDer(str) {
 function utf8String(str) { return tlv(0x0c, Buffer.from(String(str), 'utf8')); }
 function octetString(bytes) { return tlv(0x04, Buffer.from(bytes)); }
 function bitString(bytes) { return tlv(0x03, Buffer.concat([Buffer.from([0]), Buffer.from(bytes)])); }
+function bitStringUnused(bytes, unusedBits) { return tlv(0x03, Buffer.concat([Buffer.from([unusedBits]), Buffer.from(bytes)])); }
 function boolTrue() { return Buffer.from([0x01, 0x01, 0xff]); }
 function nullDer() { return Buffer.from([0x05, 0x00]); }
 function utcTime(date) {
@@ -143,71 +152,152 @@ function parseCertificateParts(certDer) {
   };
 }
 
-/* ---------------- 身份（首次启动生成，落盘持久化） ---------------- */
-async function generateIdentity(dataDir) {
+/* ---------------- 身份（私有根 CA + 签名证书，首次启动生成并落盘） ---------------- */
+function randomSerial() {
+  const b = crypto.randomBytes(16);
+  b[0] &= 0x7f;
+  if (b[0] === 0) b[0] = 1;
+  return b;
+}
+function keyIdOf(spkiDer) { return crypto.createHash('sha1').update(spkiDer).digest(); }
+function certPemOf(der) {
+  return '-----BEGIN CERTIFICATE-----\n' + der.toString('base64').match(/.{1,64}/g).join('\n') + '\n-----END CERTIFICATE-----\n';
+}
+function extBasicConstraints(isCa) {
+  const inner = isCa ? seq([boolTrue()]) : seq([]);
+  return seq([oidDer(OIDS.basicConstraints), boolTrue(), octetString(inner)]);
+}
+function extKeyUsage(bytes, unusedBits) {
+  return seq([oidDer(OIDS.keyUsage), boolTrue(), octetString(bitStringUnused(bytes, unusedBits))]);
+}
+function extSubjectKeyId(keyId) {
+  return seq([oidDer(OIDS.subjectKeyIdentifier), octetString(octetString(keyId))]);
+}
+function extAuthorityKeyId(keyId) {
+  return seq([oidDer(OIDS.authorityKeyIdentifier), octetString(seq([tlv(0x80, keyId)]))]);
+}
+function buildCertDer(opts) {
+  const sigAlg = seq([oidDer(OIDS.sha256WithRSA), nullDer()]);
+  const tbs = seq([
+    tlv(0xa0, intDer(2)), intDer(opts.serialBytes), sigAlg,
+    opts.issuerName,
+    seq([utcTime(opts.notBefore), utcTime(opts.notAfter)]),
+    opts.subjectName, opts.spkiDer,
+    tlv(0xa3, seq(opts.extensions))
+  ]);
+  const signature = crypto.sign('sha256', tbs, opts.signingPrivateKey);
+  return seq([tbs, sigAlg, bitString(signature)]);
+}
+async function generateChainIdentity(dataDir) {
   await fsp.mkdir(dataDir, { recursive: true });
-  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
+  const rootPair = crypto.generateKeyPairSync('rsa', {
+    modulusLength: 3072,
+    publicKeyEncoding: { type: 'spki', format: 'der' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' }
+  });
+  const leafPair = crypto.generateKeyPairSync('rsa', {
     modulusLength: 2048,
     publicKeyEncoding: { type: 'spki', format: 'der' },
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' }
   });
-  let serial = crypto.randomBytes(16);
-  serial[0] &= 0x7f;
-  if (serial[0] === 0) serial[0] = 1;
-  const serialInt = intDer(serial);
-  const name = buildName(ORG, CN);
-  const notBefore = new Date(Date.now() - 10 * 60 * 1000);
-  const notAfter = new Date(Date.now() + CERT_DAYS * 24 * 3600 * 1000);
-  const sigAlg = seq([oidDer(OIDS.sha256WithRSA), nullDer()]);
-  const validity = seq([utcTime(notBefore), utcTime(notAfter)]);
-  const extBasic = seq([oidDer(OIDS.basicConstraints), boolTrue(), octetString(seq([]))]);
-  // keyUsage: digitalSignature(bit0) + nonRepudiation(bit1) → 两个有效位，6 个未用位，数据字节 0xC0
-  const extKeyUsage = seq([oidDer(OIDS.keyUsage), boolTrue(), octetString(bitString(Buffer.from([0xc0])))]);
-  const extensions = tlv(0xa3, seq([extBasic, extKeyUsage]));
-  const tbs = seq([tlv(0xa0, intDer(2)), serialInt, sigAlg, name, validity, name, Buffer.from(publicKey), extensions]);
-  const signature = crypto.sign('sha256', tbs, privateKey);
-  const certDer = seq([tbs, sigAlg, bitString(signature)]);
-  const certPem = '-----BEGIN CERTIFICATE-----\n' + certDer.toString('base64').match(/.{1,64}/g).join('\n') + '\n-----END CERTIFICATE-----\n';
+  const rootSpki = Buffer.from(rootPair.publicKey);
+  const leafSpki = Buffer.from(leafPair.publicKey);
+  const rootKeyId = keyIdOf(rootSpki);
+  const leafKeyId = keyIdOf(leafSpki);
+  const rootSerial = randomSerial();
+  const leafSerial = randomSerial();
+  const rootName = buildName(ROOT_ORG, ROOT_CN);
+  const leafName = buildName(ORG, CN);
+  const now = Date.now();
+  const rootNotBefore = new Date(now - 10 * 60 * 1000);
+  const rootNotAfter = new Date(now + ROOT_DAYS * 24 * 3600 * 1000);
+  const leafNotBefore = new Date(now - 10 * 60 * 1000);
+  const leafNotAfter = new Date(now + LEAF_DAYS * 24 * 3600 * 1000);
+  // 根 CA：BasicConstraints critical CA:TRUE；KeyUsage critical keyCertSign + cRLSign
+  const rootCertDer = buildCertDer({
+    serialBytes: rootSerial, subjectName: rootName, issuerName: rootName, spkiDer: rootSpki,
+    signingPrivateKey: rootPair.privateKey, notBefore: rootNotBefore, notAfter: rootNotAfter,
+    extensions: [
+      extBasicConstraints(true),
+      extKeyUsage(Buffer.from([0x06]), 1),
+      extSubjectKeyId(rootKeyId)
+    ]
+  });
+  // 签名证书：BasicConstraints critical CA:FALSE；KeyUsage critical digitalSignature + nonRepudiation
+  const leafCertDer = buildCertDer({
+    serialBytes: leafSerial, subjectName: leafName, issuerName: rootName, spkiDer: leafSpki,
+    signingPrivateKey: rootPair.privateKey, notBefore: leafNotBefore, notAfter: leafNotAfter,
+    extensions: [
+      extBasicConstraints(false),
+      extKeyUsage(Buffer.from([0xc0]), 6),
+      extSubjectKeyId(leafKeyId),
+      extAuthorityKeyId(rootKeyId)
+    ]
+  });
   const meta = {
-    version: 1, createdAt: new Date().toISOString(), org: ORG, cn: CN,
-    serialHex: hex(crypto.createHash('sha256').update(serialInt).digest().subarray(0, 8)),
-    notBefore: notBefore.toISOString(), notAfter: notAfter.toISOString()
+    version: 2,
+    createdAt: new Date().toISOString(),
+    org: ORG, cn: CN, rootOrg: ROOT_ORG, rootCn: ROOT_CN,
+    leafFingerprint: hex(crypto.createHash('sha256').update(leafCertDer).digest()),
+    rootFingerprint: hex(crypto.createHash('sha256').update(rootCertDer).digest()),
+    serialHex: hex(leafSerial), rootSerialHex: hex(rootSerial),
+    notBefore: leafNotBefore.toISOString(), notAfter: leafNotAfter.toISOString(),
+    rootNotBefore: rootNotBefore.toISOString(), rootNotAfter: rootNotAfter.toISOString()
   };
-  const keyPath = path.join(dataDir, 'key.pem');
-  const certPath = path.join(dataDir, 'cert.pem');
-  const derPath = path.join(dataDir, 'cert.der');
-  const metaPath = path.join(dataDir, 'meta.json');
-  await fsp.writeFile(keyPath, privateKey, { mode: 0o600 });
-  await fsp.writeFile(certPath, certPem, { mode: 0o644 });
-  await fsp.writeFile(derPath, certDer, { mode: 0o644 });
-  await fsp.writeFile(metaPath, JSON.stringify(meta, null, 2) + '\n', { mode: 0o644 });
+  await Promise.all([
+    fsp.writeFile(path.join(dataDir, 'key.pem'), leafPair.privateKey, { mode: 0o600 }),
+    fsp.writeFile(path.join(dataDir, 'root-key.pem'), rootPair.privateKey, { mode: 0o600 }),
+    fsp.writeFile(path.join(dataDir, 'cert.der'), leafCertDer, { mode: 0o644 }),
+    fsp.writeFile(path.join(dataDir, 'cert.pem'), certPemOf(leafCertDer), { mode: 0o644 }),
+    fsp.writeFile(path.join(dataDir, 'root-cert.der'), rootCertDer, { mode: 0o644 }),
+    fsp.writeFile(path.join(dataDir, 'root-cert.pem'), certPemOf(rootCertDer), { mode: 0o644 }),
+    fsp.writeFile(path.join(dataDir, 'meta.json'), JSON.stringify(meta, null, 2) + '\n', { mode: 0o644 })
+  ]);
   return loadIdentity(dataDir);
 }
 function loadIdentity(dataDir) {
   const keyPem = fs.readFileSync(path.join(dataDir, 'key.pem'), 'utf8');
   const certDer = fs.readFileSync(path.join(dataDir, 'cert.der'));
+  const rootCertDer = fs.readFileSync(path.join(dataDir, 'root-cert.der'));
   const meta = JSON.parse(fs.readFileSync(path.join(dataDir, 'meta.json'), 'utf8'));
+  if (meta.version !== 2) throw new Error('签发身份不是 CA 链版本');
   const parts = parseCertificateParts(certDer);
   return {
     privateKey: crypto.createPrivateKey(keyPem),
-    certDer,
+    certDer, rootCertDer,
     issuerDer: parts.issuerDer,
     serialDer: parts.serialDer,
     serialValue: parts.serialValue,
     createdAt: meta.createdAt,
-    org: meta.org,
-    cn: meta.cn,
+    org: meta.org, cn: meta.cn, rootOrg: meta.rootOrg, rootCn: meta.rootCn,
     fingerprint: hex(crypto.createHash('sha256').update(certDer).digest()),
-    notBefore: new Date(meta.notBefore),
-    notAfter: new Date(meta.notAfter)
+    rootFingerprint: hex(crypto.createHash('sha256').update(rootCertDer).digest()),
+    notBefore: new Date(meta.notBefore), notAfter: new Date(meta.notAfter),
+    rootNotBefore: new Date(meta.rootNotBefore), rootNotAfter: new Date(meta.rootNotAfter)
   };
 }
+function archiveLegacyIdentity(dataDir) {
+  const legacyFiles = ['key.pem', 'cert.der', 'cert.pem', 'meta.json'].filter((f) => fs.existsSync(path.join(dataDir, f)));
+  if (!legacyFiles.length) return;
+  let legacyDir = path.join(dataDir, 'legacy-selfsigned');
+  if (fs.existsSync(legacyDir)) legacyDir += '-' + Date.now();
+  fs.mkdirSync(legacyDir, { recursive: true, mode: 0o700 });
+  for (const f of legacyFiles) fs.renameSync(path.join(dataDir, f), path.join(legacyDir, f));
+  console.log('[asset-sign] 旧版自签名密钥/证书已归档：' + legacyDir);
+}
+const CHAIN_FILES = ['key.pem', 'cert.der', 'root-cert.der', 'root-key.pem', 'meta.json'];
 let identity;
-try {
+if (CHAIN_FILES.every((f) => fs.existsSync(path.join(DATA_DIR, f)))) {
   identity = loadIdentity(DATA_DIR);
-} catch (e) {
-  identity = await generateIdentity(DATA_DIR);
-  console.log(`[asset-sign] 已生成新的在线签发密钥与自签名证书：${DATA_DIR}`);
+  if (identity.org !== ORG || identity.cn !== CN) {
+    console.log(`[asset-sign] 沿用已持久化签发身份（${identity.org} / ${identity.cn}）；环境变量仅在首次生成时生效`);
+  }
+} else {
+  if (!fs.existsSync(path.join(DATA_DIR, 'root-cert.der')) && fs.existsSync(path.join(DATA_DIR, 'cert.der'))) {
+    archiveLegacyIdentity(DATA_DIR);
+  }
+  identity = await generateChainIdentity(DATA_DIR);
+  console.log(`[asset-sign] 已生成新的私有根 CA 与签名证书：${DATA_DIR}`);
 }
 
 /* ---------------- PKCS#7 SignedData ---------------- */
@@ -230,7 +320,7 @@ function buildCms(digestBytes, issuedAtMs, id) {
     intDer(1),
     setOf([digestAlg]),
     seq([oidDer(OIDS.data)]),
-    tlv(0xa0, id.certDer),
+    tlv(0xa0, Buffer.concat([id.certDer, id.rootCertDer])),
     setOf([signerInfo])
   ]);
   return seq([oidDer(OIDS.signedData), tlv(0xa0, signedData)]);
@@ -240,6 +330,9 @@ const dummyDigest = Buffer.alloc(32, 0);
 const CMS_LENGTH = buildCms(dummyDigest, Date.now(), identity).length;
 const ALGORITHM_TEXT = 'RSA-2048 / SHA-256 / PKCS#7 分离签名（adbe.pkcs7.detached）';
 const fingerprintGrouped = (identity.fingerprint.match(/.{1,4}/g) || []).join(' ');
+const rootFingerprintGrouped = (identity.rootFingerprint.match(/.{1,4}/g) || []).join(' ');
+const subjectText = identity.org === identity.cn ? identity.org : identity.org + ' / ' + identity.cn;
+const rootSubjectText = identity.rootOrg === identity.rootCn ? identity.rootOrg : identity.rootOrg + ' / ' + identity.rootCn;
 
 /* ---------------- HTTP 服务 ---------------- */
 const rateBuckets = new Map();
@@ -288,7 +381,9 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, {
         ok: true, service: 'asset-sign', version: VERSION, ready: true,
         subject: { org: identity.org, cn: identity.cn },
-        certFingerprint: identity.fingerprint, keyCreatedAt: identity.createdAt
+        rootSubject: { org: identity.rootOrg, cn: identity.rootCn },
+        certFingerprint: identity.fingerprint, rootCertFingerprint: identity.rootFingerprint,
+        keyCreatedAt: identity.createdAt
       });
       return;
     }
@@ -296,17 +391,36 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 429, { ok: false, message: '请求过于频繁，请稍后再试' });
       return;
     }
+    if ((pathname === '/api/signing-cert' || pathname === '/api/signing-cert.cer') && req.method === 'GET') {
+      const certBody = identity.rootCertDer;
+      res.writeHead(200, {
+        'Content-Type': 'application/pkix-cert',
+        'Content-Length': certBody.length,
+        'Content-Disposition': 'attachment; filename="sparkmaker-asset-signing-root.cer"',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      res.end(certBody);
+      return;
+    }
     if (pathname === '/api/signing-info' && req.method === 'GET') {
       sendJson(res, 200, {
         ok: true,
         service: 'asset-sign', version: VERSION,
         subject: { org: identity.org, cn: identity.cn },
-        subjectText: identity.org + ' / ' + identity.cn,
+        subjectText,
+        rootSubject: { org: identity.rootOrg, cn: identity.rootCn },
+        rootSubjectText,
         certFingerprint: identity.fingerprint,
         certFingerprintGrouped: fingerprintGrouped,
+        rootCertFingerprint: identity.rootFingerprint,
+        rootCertFingerprintGrouped: rootFingerprintGrouped,
+        chain: true,
         serialHex: hex(identity.serialValue),
         notBefore: identity.notBefore.toISOString(),
         notAfter: identity.notAfter.toISOString(),
+        rootNotBefore: identity.rootNotBefore.toISOString(),
+        rootNotAfter: identity.rootNotAfter.toISOString(),
         keyCreatedAt: identity.createdAt,
         algorithm: ALGORITHM_TEXT,
         digestAlgorithm: 'SHA-256',
@@ -366,8 +480,10 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`[asset-sign] 在线签发服务已启动 http://${HOST}:${PORT}`);
-  console.log(`[asset-sign] 证书主体：${identity.org} / ${identity.cn}`);
-  console.log(`[asset-sign] 证书 SHA-256：${fingerprintGrouped}`);
+  console.log(`[asset-sign] 签名证书主体：${subjectText}`);
+  console.log(`[asset-sign] 签名证书 SHA-256：${fingerprintGrouped}`);
+  console.log(`[asset-sign] 根证书主体：${rootSubjectText}`);
+  console.log(`[asset-sign] 根证书 SHA-256：${rootFingerprintGrouped}`);
   console.log(`[asset-sign] 预留 CMS 长度：${CMS_LENGTH} 字节；数据目录：${DATA_DIR}`);
 });
 for (const sig of ['SIGINT', 'SIGTERM']) {

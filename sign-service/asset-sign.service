@@ -10,8 +10,9 @@ WorkingDirectory=/opt/asset-sign
 Environment=HOST=127.0.0.1
 Environment=PORT=8795
 Environment=DATA_DIR=/opt/asset-sign/data
-Environment=SIGN_ORG=星火智造
-Environment=SIGN_CN=在线签发服务
+Environment="SIGN_ORG=星火智造"
+Environment="SIGN_CN=星火智造"
+Environment="SIGN_ROOT_CN=星火智造 电子签章根证书"
 ExecStart=/usr/local/bin/node /opt/asset-sign/server.mjs
 Restart=always
 RestartSec=2

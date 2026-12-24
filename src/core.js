@@ -5,7 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var APP_VERSION = '1.4.1';
+  var APP_VERSION = '1.5.0';
   var UNDO_LIMIT = 20;
   var indexCache = new WeakMap();
 

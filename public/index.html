@@ -229,11 +229,13 @@
   </main>
 
   <footer class="footer">
-    <span>资产盘点助手 v1.4.1</span>
+    <span>资产盘点助手 v1.5.0</span>
     <span class="dot">·</span>
     <button type="button" id="btnHelpFooter" class="link-btn">使用说明</button>
     <span class="dot">·</span>
     <button type="button" id="btnVerifyPdf" class="link-btn">验证签发 PDF</button>
+    <span class="dot">·</span>
+    <button type="button" id="btnDownloadCert" class="link-btn">下载签发证书</button>
     <span class="dot">·</span>
     <span>本地处理，保护学校资产数据</span>
   </footer>
@@ -375,7 +377,7 @@
           <span class="sign-service-dot" aria-hidden="true"></span>
           <div id="signServiceText">正在连接在线签发服务…</div>
         </div>
-        <p class="form-help">导入台账后即可签发；未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发。证明写明台账总数、已核对数、未核对资产清单、连扫/拍照/手动输入/手工标记明细、未登记条码清单、签发时间与证书指纹等；签发后 PDF 任意内容被修改都会导致验签失败。</p>
+        <p class="form-help">导入台账后即可签发；未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发。证明写明台账总数、已核对数、未核对资产清单、连扫/拍照/手动输入/手工标记明细、未登记条码清单、签发时间与证书指纹等；签发后 PDF 任意内容被修改都会导致验签失败。签名证书由“星火智造 电子签章根证书”签发（自建 CA）；如 Acrobat 提示“签名有效性未知”，请点页脚“下载签发证书”并在 Acrobat 中信任该根证书。</p>
         <div class="import-note" id="signNote"></div>
       </div>
       <div class="modal-foot">
@@ -452,7 +454,7 @@
       <div class="modal-body help-body">
         <div class="help-step"><span>1</span><div><strong>直接记录，或导入台账核对</strong><p>未导入台账时默认是<b>记录模式</b>：扫码、拍照或手动输入的编号直接记入记录清单，同一编号重复扫描只累计次数，可随时导出 Excel / CSV。点击“导入台账”可选择本地 .xlsx / .xls / .csv，或从<b>内置导入预设</b>载入（内置“高一责任书 12.21”“高二责任书 12.21”“高三责任书 12.21”，支持按年级、班级、办公室等关键词搜索，选择全部区域或单个区域）；导入后切换为核对模式，工具会自动匹配编号、名称、型号、使用人与责任区域。</p></div></div>
         <div class="help-step"><span>2</span><div><strong>扫码核对</strong><p><b>实时连扫：</b>需要 HTTPS 或电脑本机 localhost 访问，开启后把条码放进取景框，同一张标签一直停留只记一次，移开再扫会提示“重复扫描”。<br><b>拍照识别：</b>局域网 HTTP 也能用，点“拍照识别”直接调用系统相机；照片可以略倾斜，工具会自动裁剪放大并做小角度纠偏。<br><b>手动输入：</b>支持一次粘贴多行编号。</p></div></div>
-        <div class="help-step"><span>3</span><div><strong>导出结果 / 签发防篡改 PDF</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。<b>导入台账后即可</b>在“导出结果”中<b>在线签发防篡改 PDF 证明</b>：写明已核对数、扫码/拍照识别数、手动输入数、手工标记数等；<b>未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发</b>，扫到但台账中没有的条码也单独列示。证明由服务器端密钥数字签名，任何修改都会导致验签失败。收到 PDF 后，可点击页脚“验证签发 PDF”上传文件验真（验签在本机完成，文件不上传）。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
+        <div class="help-step"><span>3</span><div><strong>导出结果 / 签发防篡改 PDF</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。<b>导入台账后即可</b>在“导出结果”中<b>在线签发防篡改 PDF 证明</b>：写明已核对数、扫码/拍照识别数、手动输入数、手工标记数等；<b>未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发</b>，扫到但台账中没有的条码也单独列示。证明由服务器端密钥数字签名，任何修改都会导致验签失败。收到 PDF 后，可点击页脚“验证签发 PDF”上传文件验真（验签在本机完成，文件不上传）。如用 Adobe Acrobat 打开提示“签名有效性未知”，这是自建 CA 根证书尚未被信任所致：点页脚“下载签发证书”，在 Acrobat 中打开签名属性→显示签名者证书→信任→把根证书添加为受信任证书（用于签署文档），再验证即显示有效。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
         <div class="help-tip"><strong>让识别更快更准</strong><ul><li>让条码占画面宽度约一半，手机与标签尽量平行，对焦清晰后再拍。</li><li>避免反光和手指遮挡；光线不足时可用实时连扫右上角的补光灯。</li><li>优先用“拍照识别”或部署到 HTTPS 后使用实时连扫；识别引擎全部内置于本工具，不依赖外网。</li></ul></div>
       </div>
       <div class="modal-foot"><button type="button" class="btn btn-primary" data-close="helpModal">知道了</button></div>

@@ -1631,8 +1631,12 @@
       var info = await AssetPdfSign.getSigningInfo();
       signingInfo = info;
       box.className = 'sign-service is-ok';
-      $('signServiceText').innerHTML = '<div><b>在线签发服务可用</b> · 签发主体：' + esc(info.subject.org + ' / ' + info.subject.cn) +
-        '<small>证书 SHA-256 指纹：<code>' + esc(info.certFingerprintGrouped || AssetPdfSign.groupFingerprint(info.certFingerprint)) + '</code></small>' +
+      var subjText = AssetPdfSign.subjectDisplay(info.subject) || info.subjectText || '';
+      var rootText = info.rootSubjectText || AssetPdfSign.subjectDisplay(info.rootSubject) || '';
+      $('signServiceText').innerHTML = '<div><b>在线签发服务可用</b> · 签发主体：' + esc(subjText) +
+        (rootText ? '<small>证书颁发者：' + esc(rootText) + '（自建 CA，非公共可信 CA；Acrobat 需先信任根证书，可在页脚下载）</small>' : '') +
+        '<small>签名证书 SHA-256：<code>' + esc(info.certFingerprintGrouped || AssetPdfSign.groupFingerprint(info.certFingerprint)) + '</code></small>' +
+        (info.rootCertFingerprint ? '<small>根证书 SHA-256：<code>' + esc(info.rootCertFingerprintGrouped || AssetPdfSign.groupFingerprint(info.rootCertFingerprint)) + '</code></small>' : '') +
         '<small>签名算法：' + esc(info.algorithm || 'RSA-2048 / SHA-256 / PKCS#7 分离签名') + ' · 私钥仅保存在服务器端，签发请求只上传文件摘要</small></div>';
       $('btnIssueSignedPdf').disabled = !getSignEligibility().ok || isIssuingPdf;
       return info;
@@ -1749,7 +1753,7 @@
       return;
     }
     var s = res.summary || null;
-    var subjectText = [res.subject && res.subject.org, res.subject && res.subject.cn].filter(Boolean).join(' / ') || '—';
+    var subjectText = (res.subjectText || AssetPdfSign.subjectDisplay(res.subject) || [res.subject && res.subject.org, res.subject && res.subject.cn].filter(Boolean).join(' / ')) || '—';
     var timeVal = res.signingTime instanceof Date && !isNaN(res.signingTime.getTime())
       ? Core.formatDateTime(res.signingTime.getTime()) : (s && s.issuedAtText) || '—';
     var html = '<div class="verify-card is-valid">' +
@@ -1801,6 +1805,11 @@
         (uc2 > 0 ? verifyItem('未核对（未登记）资产', uncheckedLine, { full: true }) : '') +
         verifyItem('未登记条码', formatCount(uk2) + ' 种 · 共扫到 ' + formatCount(an2.scanCount) + ' 次；重复识别 ' + formatCount(s.duplicateEvents || 0) + ' 次', { full: true });
     }
+    var chainItems = '';
+    if (res.issuerCert) {
+      chainItems = verifyItem('证书颁发者', res.issuerCert.subjectText + '（自建 CA）') +
+        verifyItem('根证书 SHA-256 指纹', res.issuerCert.fingerprintGrouped || AssetPdfSign.groupFingerprint(res.issuerCert.fingerprint), { full: true, mono: true });
+    }
     html += '<div class="verify-grid">' +
       verifyItem('签发主体', subjectText) +
       verifyItem('签发时间', timeVal) +
@@ -1810,11 +1819,20 @@
       verifyItem('经办人', (s && s.operator) || '—') +
       verifyItem('签名算法', res.signatureAlgorithm || '—') +
       verifyItem('证书 SHA-256 指纹', res.certFingerprintGrouped || AssetPdfSign.groupFingerprint(res.certFingerprint), { full: true, mono: true }) +
+      chainItems +
       verifyItem('PDF 内容 SHA-256 摘要', res.documentDigest || '—', { full: true, mono: true }) +
       '</div>';
+    var trustNote;
+    if (res.issuerCert) {
+      trustNote = '签名证书由「' + esc(res.issuerCert.subjectText) + '」签发，证书链签名校验通过（平台自建私有 CA，非公共/AATL 可信 CA）。根证书 SHA-256 指纹：' + esc(res.issuerCert.fingerprintGrouped || AssetPdfSign.groupFingerprint(res.issuerCert.fingerprint)) +
+        '。Adobe Acrobat 首次打开若提示“签名有效性未知 / 签名者身份未知”，是因其尚未信任本平台根证书：请点击页脚“下载签发证书”，在 Acrobat 中点签名 → 签名属性 → 显示签名者证书 → 信任 → 将该根证书添加为受信任证书（选择用于签署文档），再验证签名即可显示有效。内容未被修改的结论可先以本页本机验签为准。';
+    } else if (res.selfIssued) {
+      trustNote = '内嵌证书为平台自签名证书（自签发证书，非公共 CA 签发）。验签通过说明文件确由持有该证书私钥的在线签发服务签发、且签发后内容完整未被修改；请同时核对签发主体与证书指纹是否与官方公布的一致。';
+    } else {
+      trustNote = '签名证书链未内嵌或未通过校验；本页仅确认签名值与内容摘要一致，请核对证书指纹并谨慎采信。';
+    }
     html += '<div class="verify-note">文件：' + esc(fileName || '—') + '（' + formatCount(fileSize || res.fileSize || 0) + ' 字节，签名覆盖 ' + formatCount(res.signedBytes || 0) + ' 字节）' +
-      '<br>内嵌证书为平台自签名证书（自签发证书，非公共 CA 签发）。验签通过说明文件确由持有该证书私钥的在线签发服务签发、且签发后内容完整未被修改；请同时核对签发主体与证书指纹是否与官方公布的一致。' +
-      '</div></div>';
+      '<br>' + trustNote + '</div></div>';
     body.innerHTML = html;
   }
   async function verifyPdfFile(file) {
@@ -1831,6 +1849,19 @@
     catch (e) { res = { valid: false, reason: (e && e.message) || '验签过程异常' }; }
     renderVerifyResult(res, file.name, bytes.length);
     openModal('verifyModal');
+  }
+  async function downloadSigningRootCert() {
+    try {
+      var bytes = await AssetPdfSign.getSigningRootCert();
+      var info = signingInfo;
+      if (!info) { try { info = await AssetPdfSign.getSigningInfo(); signingInfo = info; } catch (e) {} }
+      var rootName = (info && info.rootSubject && info.rootSubject.org) || '星火智造';
+      var filename = rootName + '_电子签章根证书.cer';
+      downloadBlob(new Blob([bytes], { type: 'application/pkix-cert' }), filename);
+      toast('已下载根证书：' + filename + '（在 Acrobat 中信任后显示签名有效）');
+    } catch (err) {
+      toast('下载签发证书失败：' + ((err && err.message) || '网络异常'));
+    }
   }
 
   /* ================= 异常清单弹窗 ================= */
@@ -1901,6 +1932,7 @@
       $('verifyPdfInput').click();
     });
     $('btnVerifyPdf').addEventListener('click', function () { $('verifyPdfInput').click(); });
+    $('btnDownloadCert').addEventListener('click', downloadSigningRootCert);
     $('btnVerifyAnother').addEventListener('click', function () { $('verifyPdfInput').click(); });
     $('verifyPdfInput').addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0];
@@ -2082,6 +2114,7 @@
     beginImport: beginImport,
     openSignModal: openSignModal,
     verifyPdfFile: verifyPdfFile,
+    downloadSigningRootCert: downloadSigningRootCert,
     getSigningInfo: function () { return signingInfo; }
   };
 

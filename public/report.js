@@ -97,8 +97,8 @@
   }
   function bottomFooter(ctx, payload, pageNo, totalPages) {
     line(ctx, 96, 1636, W - 96, 1636, C.line, 1.2);
-    text(ctx, '本证明由资产盘点助手在线签发服务数字签名（PKCS#7 分离签名，RSA-2048 / SHA-256）；正文、统计及元数据被修改后验签将失败。', 96, 1668, { size: 15, color: C.muted, maxWidth: 920 });
-    text(ctx, '证书为平台自签名证书，请通过官方验证入口核对指纹。', 96, 1693, { size: 15, color: C.muted, maxWidth: 920 });
+    text(ctx, '本证明由资产盘点助手在线签发服务数字签名（PKCS#7 分离签名，RSA-2048 / SHA-256）；正文、统计及元数据被修改后验签将失败。', 96, 1668, { size: 15, color: C.muted, maxWidth: W - 192 });
+    text(ctx, '证书由' + (payload.issuer || '签发机构') + '电子签章根证书签发（自建 CA）；请在官方验证入口核对指纹，Acrobat 信任根证书后显示有效。', 96, 1693, { size: 15, color: C.muted, maxWidth: W - 192 });
     text(ctx, payload.docId || '', 96, 1608, { size: 14, weight: 600, color: C.muted, mono: true });
     text(ctx, '第 ' + pageNo + ' / ' + totalPages + ' 页', W - 96, 1608, { size: 14, weight: 600, color: C.muted, mono: true, align: 'right' });
   }
@@ -171,7 +171,7 @@
     drawArcText(ctx, org, arcRadius, -Math.PI / 2, sweep, orgSize, 760);
     drawStar(ctx, 0, -14, 5, r * 0.21, r * 0.085);
     var cn = String((info && info.subject && info.subject.cn) || payload.signingService || '电子签发专用章');
-    var label = cn.indexOf('章') !== -1 ? cn : (cn + '专用章');
+    var label = cn.indexOf('章') !== -1 ? cn : (cn === org ? '电子签发专用章' : (cn + '专用章'));
     fitCenteredText(ctx, label, r * 0.38, r * 1.36, 19, 760);
     fitCenteredText(ctx, 'ONLINE SIGNING', r * 0.60, r * 1.2, 11, 700, true);
     fitCenteredText(ctx, (payload.issuedAtText || '').slice(0, 10), r * 0.80, r * 1.02, 12, 600);
@@ -224,7 +224,8 @@
     labelValue(ctx, '工作表', ledger.sheetName || '—', rightX, rowsY[0], 78, 300);
     labelValue(ctx, '导入时间', ledger.importedAtText, leftX, rowsY[1], labelW, 370, { mono: false, size: 19 });
     labelValue(ctx, '签发时间', payload.issuedAtText, rightX, rowsY[1], 78, 330, { size: 19 });
-    labelValue(ctx, '签发主体', (payload.issuer || '') + ' / ' + (payload.signingService || ''), leftX, rowsY[2], labelW, 470, { size: 19 });
+    var issuerDisplay = (payload.issuer || '') + (payload.signingService && payload.signingService !== payload.issuer ? ' / ' + payload.signingService : '');
+    labelValue(ctx, '签发主体', issuerDisplay, leftX, rowsY[2], labelW, 470, { size: 19 });
     labelValue(ctx, '经办人', payload.operator || '—', rightX, rowsY[2], 78, 300, { size: 19 });
     labelValue(ctx, '文档编号', payload.docId, leftX, rowsY[3], labelW, 350, { size: 18, mono: true });
     labelValue(ctx, '核对状态', uncheckedCount > 0
@@ -308,7 +309,7 @@
     text(ctx, 'RSA-2048 / SHA-256 · PKCS#7 分离签名（adbe.pkcs7.detached）', sx + 108, sy, { size: 17, weight: 620, color: C.ink, maxWidth: 610 });
     sy += 34;
     text(ctx, '签发服务', sx, sy, { size: 16, weight: 600, color: C.muted });
-    text(ctx, (payload.issuer || '') + ' / ' + (payload.signingService || ''), sx + 108, sy, { size: 17, weight: 650, color: C.ink });
+    text(ctx, issuerDisplay, sx + 108, sy, { size: 17, weight: 650, color: C.ink });
     sy += 34;
     text(ctx, '证书指纹', sx, sy, { size: 16, weight: 600, color: C.muted });
     var fpLines = wrapGroups(certFingerprint(info), 8);

@@ -991,11 +991,13 @@ a { color: var(--primary); }
   </main>
 
   <footer class="footer">
-    <span>资产盘点助手 v1.4.1</span>
+    <span>资产盘点助手 v1.5.0</span>
     <span class="dot">·</span>
     <button type="button" id="btnHelpFooter" class="link-btn">使用说明</button>
     <span class="dot">·</span>
     <button type="button" id="btnVerifyPdf" class="link-btn">验证签发 PDF</button>
+    <span class="dot">·</span>
+    <button type="button" id="btnDownloadCert" class="link-btn">下载签发证书</button>
     <span class="dot">·</span>
     <span>本地处理，保护学校资产数据</span>
   </footer>
@@ -1137,7 +1139,7 @@ a { color: var(--primary); }
           <span class="sign-service-dot" aria-hidden="true"></span>
           <div id="signServiceText">正在连接在线签发服务…</div>
         </div>
-        <p class="form-help">导入台账后即可签发；未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发。证明写明台账总数、已核对数、未核对资产清单、连扫/拍照/手动输入/手工标记明细、未登记条码清单、签发时间与证书指纹等；签发后 PDF 任意内容被修改都会导致验签失败。</p>
+        <p class="form-help">导入台账后即可签发；未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发。证明写明台账总数、已核对数、未核对资产清单、连扫/拍照/手动输入/手工标记明细、未登记条码清单、签发时间与证书指纹等；签发后 PDF 任意内容被修改都会导致验签失败。签名证书由“星火智造 电子签章根证书”签发（自建 CA）；如 Acrobat 提示“签名有效性未知”，请点页脚“下载签发证书”并在 Acrobat 中信任该根证书。</p>
         <div class="import-note" id="signNote"></div>
       </div>
       <div class="modal-foot">
@@ -1214,7 +1216,7 @@ a { color: var(--primary); }
       <div class="modal-body help-body">
         <div class="help-step"><span>1</span><div><strong>直接记录，或导入台账核对</strong><p>未导入台账时默认是<b>记录模式</b>：扫码、拍照或手动输入的编号直接记入记录清单，同一编号重复扫描只累计次数，可随时导出 Excel / CSV。点击“导入台账”可选择本地 .xlsx / .xls / .csv，或从<b>内置导入预设</b>载入（内置“高一责任书 12.21”“高二责任书 12.21”“高三责任书 12.21”，支持按年级、班级、办公室等关键词搜索，选择全部区域或单个区域）；导入后切换为核对模式，工具会自动匹配编号、名称、型号、使用人与责任区域。</p></div></div>
         <div class="help-step"><span>2</span><div><strong>扫码核对</strong><p><b>实时连扫：</b>需要 HTTPS 或电脑本机 localhost 访问，开启后把条码放进取景框，同一张标签一直停留只记一次，移开再扫会提示“重复扫描”。<br><b>拍照识别：</b>局域网 HTTP 也能用，点“拍照识别”直接调用系统相机；照片可以略倾斜，工具会自动裁剪放大并做小角度纠偏。<br><b>手动输入：</b>支持一次粘贴多行编号。</p></div></div>
-        <div class="help-step"><span>3</span><div><strong>导出结果 / 签发防篡改 PDF</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。<b>导入台账后即可</b>在“导出结果”中<b>在线签发防篡改 PDF 证明</b>：写明已核对数、扫码/拍照识别数、手动输入数、手工标记数等；<b>未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发</b>，扫到但台账中没有的条码也单独列示。证明由服务器端密钥数字签名，任何修改都会导致验签失败。收到 PDF 后，可点击页脚“验证签发 PDF”上传文件验真（验签在本机完成，文件不上传）。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
+        <div class="help-step"><span>3</span><div><strong>导出结果 / 签发防篡改 PDF</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。<b>导入台账后即可</b>在“导出结果”中<b>在线签发防篡改 PDF 证明</b>：写明已核对数、扫码/拍照识别数、手动输入数、手工标记数等；<b>未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发</b>，扫到但台账中没有的条码也单独列示。证明由服务器端密钥数字签名，任何修改都会导致验签失败。收到 PDF 后，可点击页脚“验证签发 PDF”上传文件验真（验签在本机完成，文件不上传）。如用 Adobe Acrobat 打开提示“签名有效性未知”，这是自建 CA 根证书尚未被信任所致：点页脚“下载签发证书”，在 Acrobat 中打开签名属性→显示签名者证书→信任→把根证书添加为受信任证书（用于签署文档），再验证即显示有效。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
         <div class="help-tip"><strong>让识别更快更准</strong><ul><li>让条码占画面宽度约一半，手机与标签尽量平行，对焦清晰后再拍。</li><li>避免反光和手指遮挡；光线不足时可用实时连扫右上角的补光灯。</li><li>优先用“拍照识别”或部署到 HTTPS 后使用实时连扫；识别引擎全部内置于本工具，不依赖外网。</li></ul></div>
       </div>
       <div class="modal-foot"><button type="button" class="btn btn-primary" data-close="helpModal">知道了</button></div>
@@ -1271,7 +1273,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var APP_VERSION = '1.4.1';
+  var APP_VERSION = '1.5.0';
   var UNDO_LIMIT = 20;
   var indexCache = new WeakMap();
 
@@ -2798,8 +2800,8 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
   }
   function bottomFooter(ctx, payload, pageNo, totalPages) {
     line(ctx, 96, 1636, W - 96, 1636, C.line, 1.2);
-    text(ctx, '本证明由资产盘点助手在线签发服务数字签名（PKCS#7 分离签名，RSA-2048 / SHA-256）；正文、统计及元数据被修改后验签将失败。', 96, 1668, { size: 15, color: C.muted, maxWidth: 920 });
-    text(ctx, '证书为平台自签名证书，请通过官方验证入口核对指纹。', 96, 1693, { size: 15, color: C.muted, maxWidth: 920 });
+    text(ctx, '本证明由资产盘点助手在线签发服务数字签名（PKCS#7 分离签名，RSA-2048 / SHA-256）；正文、统计及元数据被修改后验签将失败。', 96, 1668, { size: 15, color: C.muted, maxWidth: W - 192 });
+    text(ctx, '证书由' + (payload.issuer || '签发机构') + '电子签章根证书签发（自建 CA）；请在官方验证入口核对指纹，Acrobat 信任根证书后显示有效。', 96, 1693, { size: 15, color: C.muted, maxWidth: W - 192 });
     text(ctx, payload.docId || '', 96, 1608, { size: 14, weight: 600, color: C.muted, mono: true });
     text(ctx, '第 ' + pageNo + ' / ' + totalPages + ' 页', W - 96, 1608, { size: 14, weight: 600, color: C.muted, mono: true, align: 'right' });
   }
@@ -2872,7 +2874,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     drawArcText(ctx, org, arcRadius, -Math.PI / 2, sweep, orgSize, 760);
     drawStar(ctx, 0, -14, 5, r * 0.21, r * 0.085);
     var cn = String((info && info.subject && info.subject.cn) || payload.signingService || '电子签发专用章');
-    var label = cn.indexOf('章') !== -1 ? cn : (cn + '专用章');
+    var label = cn.indexOf('章') !== -1 ? cn : (cn === org ? '电子签发专用章' : (cn + '专用章'));
     fitCenteredText(ctx, label, r * 0.38, r * 1.36, 19, 760);
     fitCenteredText(ctx, 'ONLINE SIGNING', r * 0.60, r * 1.2, 11, 700, true);
     fitCenteredText(ctx, (payload.issuedAtText || '').slice(0, 10), r * 0.80, r * 1.02, 12, 600);
@@ -2925,7 +2927,8 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     labelValue(ctx, '工作表', ledger.sheetName || '—', rightX, rowsY[0], 78, 300);
     labelValue(ctx, '导入时间', ledger.importedAtText, leftX, rowsY[1], labelW, 370, { mono: false, size: 19 });
     labelValue(ctx, '签发时间', payload.issuedAtText, rightX, rowsY[1], 78, 330, { size: 19 });
-    labelValue(ctx, '签发主体', (payload.issuer || '') + ' / ' + (payload.signingService || ''), leftX, rowsY[2], labelW, 470, { size: 19 });
+    var issuerDisplay = (payload.issuer || '') + (payload.signingService && payload.signingService !== payload.issuer ? ' / ' + payload.signingService : '');
+    labelValue(ctx, '签发主体', issuerDisplay, leftX, rowsY[2], labelW, 470, { size: 19 });
     labelValue(ctx, '经办人', payload.operator || '—', rightX, rowsY[2], 78, 300, { size: 19 });
     labelValue(ctx, '文档编号', payload.docId, leftX, rowsY[3], labelW, 350, { size: 18, mono: true });
     labelValue(ctx, '核对状态', uncheckedCount > 0
@@ -3009,7 +3012,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     text(ctx, 'RSA-2048 / SHA-256 · PKCS#7 分离签名（adbe.pkcs7.detached）', sx + 108, sy, { size: 17, weight: 620, color: C.ink, maxWidth: 610 });
     sy += 34;
     text(ctx, '签发服务', sx, sy, { size: 16, weight: 600, color: C.muted });
-    text(ctx, (payload.issuer || '') + ' / ' + (payload.signingService || ''), sx + 108, sy, { size: 17, weight: 650, color: C.ink });
+    text(ctx, issuerDisplay, sx + 108, sy, { size: 17, weight: 650, color: C.ink });
     sy += 34;
     text(ctx, '证书指纹', sx, sy, { size: 16, weight: 600, color: C.muted });
     var fpLines = wrapGroups(certFingerprint(info), 8);
@@ -3246,6 +3249,11 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
   function groupFingerprint(hex) {
     return (String(hex || '').toUpperCase().match(/.{1,4}/g) || []).join(' ');
   }
+  function subjectDisplay(name) {
+    if (!name) return '';
+    if (name.org && name.cn && name.org !== name.cn) return name.org + ' / ' + name.cn;
+    return name.org || name.cn || '';
+  }
   function bytesToBase64(bytes) {
     var s = '';
     for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
@@ -3413,6 +3421,8 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       throw new Error('证书字段不完整');
     }
     var validityKids = children(certDer, validityTlv);
+    var certSignature = top[2] && top[2].tag === 0x03 && top[2].end > top[2].contentStart + 1
+      ? certDer.subarray(top[2].contentStart + 1, top[2].end).slice() : null;
     return {
       der: certDer.slice(),
       tbsDer: rawOf(certDer, tbs).slice(),
@@ -3425,7 +3435,8 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       validityDer: rawOf(certDer, validityTlv).slice(),
       notBefore: validityKids[0] ? parseDerTime(certDer, validityKids[0]) : null,
       notAfter: validityKids[1] ? parseDerTime(certDer, validityKids[1]) : null,
-      spkiDer: rawOf(certDer, spkiTlv).slice()
+      spkiDer: rawOf(certDer, spkiTlv).slice(),
+      signature: certSignature
     };
   }
 
@@ -3471,6 +3482,19 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     }
     if (!data.cms) throw new Error('在线签发服务未返回签名数据');
     return data;
+  }
+  async function getSigningRootCert() {
+    var resp;
+    try {
+      resp = await global.fetch(apiUrl('api/signing-cert'), { cache: 'no-store' });
+    } catch (e) {
+      throw new Error('无法连接在线签发服务，请检查网络后重试');
+    }
+    if (!resp.ok) throw new Error('下载签发根证书失败（HTTP ' + resp.status + '）');
+    var buf = await resp.arrayBuffer();
+    var bytes = new Uint8Array(buf);
+    if (bytes.length < 200) throw new Error('签发根证书数据异常');
+    return bytes;
   }
 
   /* ---------------- PDF 生成（留出 CMS 签名位） ---------------- */
@@ -3734,10 +3758,16 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       var signerInfos = sdParts[si];
       if (!signerInfos || signerInfos.tag !== 0x31) throw new Error('签名者信息缺失');
       if (!certsTlv) throw new Error('签名未内嵌证书');
-      var certTlv = parseTlv(cms, certsTlv.contentStart, certsTlv.end);
-      if (certTlv.tag !== 0x30) throw new Error('内嵌证书结构异常');
-      var certBytes = rawOf(cms, certTlv).slice();
-      var cert = parseCertificate(certBytes);
+      var certList = [];
+      var certPos = certsTlv.contentStart;
+      while (certPos < certsTlv.end) {
+        var certEntry = parseTlv(cms, certPos, certsTlv.end);
+        if (certEntry.tag === 0x30) {
+          try { certList.push(parseCertificate(cms.subarray(certEntry.start, certEntry.end))); } catch (e) {}
+        }
+        certPos = certEntry.end;
+      }
+      if (!certList.length) throw new Error('签名未内嵌可用证书');
 
       var signerList = children(cms, signerInfos);
       if (!signerList.length) throw new Error('签名者信息为空');
@@ -3751,9 +3781,14 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       if (sidKids.length < 2) throw new Error('签名者标识不完整');
       var sidIssuer = rawOf(cms, sidKids[0]);
       var sidSerial = stripLeadingZeros(contentOf(cms, sidKids[1]));
-      if (!equalBytes(sidIssuer, cert.issuerDer) || !equalBytes(sidSerial, cert.serialValue)) {
-        throw new Error('签名者证书与签发标识不匹配');
+      var cert = null;
+      for (var certIdx = 0; certIdx < certList.length; certIdx++) {
+        if (equalBytes(sidIssuer, certList[certIdx].issuerDer) && equalBytes(sidSerial, certList[certIdx].serialValue)) {
+          cert = certList[certIdx];
+          break;
+        }
       }
+      if (!cert) throw new Error('未找到与签名者标识匹配的内嵌证书');
       var signerDigestAlg = siParts[idx++];
       if (signerDigestAlg) {
         var sdaKids = children(cms, signerDigestAlg);
@@ -3806,7 +3841,34 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
           summary = JSON.parse(new TextDecoder('utf-16be').decode(raw));
         } catch (e) { summary = null; }
       }
-      var selftIssued = equalBytes(cert.issuerDer, cert.subjectDer);
+      var selfIssued = equalBytes(cert.issuerDer, cert.subjectDer);
+      var issuerCert = null;
+      if (!selfIssued) {
+        for (var ic = 0; ic < certList.length; ic++) {
+          var cand = certList[ic];
+          if (cand !== cert && equalBytes(cand.subjectDer, cert.issuerDer)) { issuerCert = cand; break; }
+        }
+      }
+      var chainVerified = false;
+      if (issuerCert && cert.signature) {
+        try {
+          var issuerKey = await subtle.importKey('spki', issuerCert.spkiDer, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+          chainVerified = await subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, issuerKey, cert.signature, cert.tbsDer);
+        } catch (e) { chainVerified = false; }
+      }
+      var issuerCertInfo = null;
+      if (issuerCert && chainVerified) {
+        var issuerFp = bytesToHex(new Uint8Array(await subtle.digest('SHA-256', issuerCert.der)));
+        issuerCertInfo = {
+          subject: issuerCert.subject,
+          subjectText: subjectDisplay(issuerCert.subject),
+          fingerprint: issuerFp,
+          fingerprintGrouped: groupFingerprint(issuerFp),
+          notBefore: issuerCert.notBefore,
+          notAfter: issuerCert.notAfter,
+          selfIssued: equalBytes(issuerCert.issuerDer, issuerCert.subjectDer)
+        };
+      }
       return {
         valid: true,
         fileSize: bytes.length,
@@ -3817,8 +3879,11 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
         certFingerprintGrouped: groupFingerprint(certFingerprint),
         serialHex: bytesToHex(cert.serialValue),
         subject: cert.subject,
+        subjectText: subjectDisplay(cert.subject),
         issuer: cert.issuer,
-        selfIssued: selftIssued,
+        selfIssued: selfIssued,
+        chainVerified: chainVerified,
+        issuerCert: issuerCertInfo,
         notBefore: cert.notBefore,
         notAfter: cert.notAfter,
         signingTime: attrs.signingTime || (summary && summary.issuedAt ? new Date(summary.issuedAt) : null),
@@ -3833,12 +3898,14 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
 
   global.AssetPdfSign = {
     getSigningInfo: getSigningInfo,
+    getSigningRootCert: getSigningRootCert,
     requestSignature: requestSignature,
     preparePdf: preparePdf,
     digestPreparedPdf: digestPreparedPdf,
     embedSignature: embedSignature,
     verifyPdf: verifyPdf,
     groupFingerprint: groupFingerprint,
+    subjectDisplay: subjectDisplay,
     bytesToHex: bytesToHex,
     bytesToBase64: bytesToBase64
   };
@@ -5479,8 +5546,12 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       var info = await AssetPdfSign.getSigningInfo();
       signingInfo = info;
       box.className = 'sign-service is-ok';
-      $('signServiceText').innerHTML = '<div><b>在线签发服务可用</b> · 签发主体：' + esc(info.subject.org + ' / ' + info.subject.cn) +
-        '<small>证书 SHA-256 指纹：<code>' + esc(info.certFingerprintGrouped || AssetPdfSign.groupFingerprint(info.certFingerprint)) + '</code></small>' +
+      var subjText = AssetPdfSign.subjectDisplay(info.subject) || info.subjectText || '';
+      var rootText = info.rootSubjectText || AssetPdfSign.subjectDisplay(info.rootSubject) || '';
+      $('signServiceText').innerHTML = '<div><b>在线签发服务可用</b> · 签发主体：' + esc(subjText) +
+        (rootText ? '<small>证书颁发者：' + esc(rootText) + '（自建 CA，非公共可信 CA；Acrobat 需先信任根证书，可在页脚下载）</small>' : '') +
+        '<small>签名证书 SHA-256：<code>' + esc(info.certFingerprintGrouped || AssetPdfSign.groupFingerprint(info.certFingerprint)) + '</code></small>' +
+        (info.rootCertFingerprint ? '<small>根证书 SHA-256：<code>' + esc(info.rootCertFingerprintGrouped || AssetPdfSign.groupFingerprint(info.rootCertFingerprint)) + '</code></small>' : '') +
         '<small>签名算法：' + esc(info.algorithm || 'RSA-2048 / SHA-256 / PKCS#7 分离签名') + ' · 私钥仅保存在服务器端，签发请求只上传文件摘要</small></div>';
       $('btnIssueSignedPdf').disabled = !getSignEligibility().ok || isIssuingPdf;
       return info;
@@ -5597,7 +5668,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       return;
     }
     var s = res.summary || null;
-    var subjectText = [res.subject && res.subject.org, res.subject && res.subject.cn].filter(Boolean).join(' / ') || '—';
+    var subjectText = (res.subjectText || AssetPdfSign.subjectDisplay(res.subject) || [res.subject && res.subject.org, res.subject && res.subject.cn].filter(Boolean).join(' / ')) || '—';
     var timeVal = res.signingTime instanceof Date && !isNaN(res.signingTime.getTime())
       ? Core.formatDateTime(res.signingTime.getTime()) : (s && s.issuedAtText) || '—';
     var html = '<div class="verify-card is-valid">' +
@@ -5649,6 +5720,11 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
         (uc2 > 0 ? verifyItem('未核对（未登记）资产', uncheckedLine, { full: true }) : '') +
         verifyItem('未登记条码', formatCount(uk2) + ' 种 · 共扫到 ' + formatCount(an2.scanCount) + ' 次；重复识别 ' + formatCount(s.duplicateEvents || 0) + ' 次', { full: true });
     }
+    var chainItems = '';
+    if (res.issuerCert) {
+      chainItems = verifyItem('证书颁发者', res.issuerCert.subjectText + '（自建 CA）') +
+        verifyItem('根证书 SHA-256 指纹', res.issuerCert.fingerprintGrouped || AssetPdfSign.groupFingerprint(res.issuerCert.fingerprint), { full: true, mono: true });
+    }
     html += '<div class="verify-grid">' +
       verifyItem('签发主体', subjectText) +
       verifyItem('签发时间', timeVal) +
@@ -5658,11 +5734,20 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       verifyItem('经办人', (s && s.operator) || '—') +
       verifyItem('签名算法', res.signatureAlgorithm || '—') +
       verifyItem('证书 SHA-256 指纹', res.certFingerprintGrouped || AssetPdfSign.groupFingerprint(res.certFingerprint), { full: true, mono: true }) +
+      chainItems +
       verifyItem('PDF 内容 SHA-256 摘要', res.documentDigest || '—', { full: true, mono: true }) +
       '</div>';
+    var trustNote;
+    if (res.issuerCert) {
+      trustNote = '签名证书由「' + esc(res.issuerCert.subjectText) + '」签发，证书链签名校验通过（平台自建私有 CA，非公共/AATL 可信 CA）。根证书 SHA-256 指纹：' + esc(res.issuerCert.fingerprintGrouped || AssetPdfSign.groupFingerprint(res.issuerCert.fingerprint)) +
+        '。Adobe Acrobat 首次打开若提示“签名有效性未知 / 签名者身份未知”，是因其尚未信任本平台根证书：请点击页脚“下载签发证书”，在 Acrobat 中点签名 → 签名属性 → 显示签名者证书 → 信任 → 将该根证书添加为受信任证书（选择用于签署文档），再验证签名即可显示有效。内容未被修改的结论可先以本页本机验签为准。';
+    } else if (res.selfIssued) {
+      trustNote = '内嵌证书为平台自签名证书（自签发证书，非公共 CA 签发）。验签通过说明文件确由持有该证书私钥的在线签发服务签发、且签发后内容完整未被修改；请同时核对签发主体与证书指纹是否与官方公布的一致。';
+    } else {
+      trustNote = '签名证书链未内嵌或未通过校验；本页仅确认签名值与内容摘要一致，请核对证书指纹并谨慎采信。';
+    }
     html += '<div class="verify-note">文件：' + esc(fileName || '—') + '（' + formatCount(fileSize || res.fileSize || 0) + ' 字节，签名覆盖 ' + formatCount(res.signedBytes || 0) + ' 字节）' +
-      '<br>内嵌证书为平台自签名证书（自签发证书，非公共 CA 签发）。验签通过说明文件确由持有该证书私钥的在线签发服务签发、且签发后内容完整未被修改；请同时核对签发主体与证书指纹是否与官方公布的一致。' +
-      '</div></div>';
+      '<br>' + trustNote + '</div></div>';
     body.innerHTML = html;
   }
   async function verifyPdfFile(file) {
@@ -5679,6 +5764,19 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     catch (e) { res = { valid: false, reason: (e && e.message) || '验签过程异常' }; }
     renderVerifyResult(res, file.name, bytes.length);
     openModal('verifyModal');
+  }
+  async function downloadSigningRootCert() {
+    try {
+      var bytes = await AssetPdfSign.getSigningRootCert();
+      var info = signingInfo;
+      if (!info) { try { info = await AssetPdfSign.getSigningInfo(); signingInfo = info; } catch (e) {} }
+      var rootName = (info && info.rootSubject && info.rootSubject.org) || '星火智造';
+      var filename = rootName + '_电子签章根证书.cer';
+      downloadBlob(new Blob([bytes], { type: 'application/pkix-cert' }), filename);
+      toast('已下载根证书：' + filename + '（在 Acrobat 中信任后显示签名有效）');
+    } catch (err) {
+      toast('下载签发证书失败：' + ((err && err.message) || '网络异常'));
+    }
   }
 
   /* ================= 异常清单弹窗 ================= */
@@ -5749,6 +5847,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       $('verifyPdfInput').click();
     });
     $('btnVerifyPdf').addEventListener('click', function () { $('verifyPdfInput').click(); });
+    $('btnDownloadCert').addEventListener('click', downloadSigningRootCert);
     $('btnVerifyAnother').addEventListener('click', function () { $('verifyPdfInput').click(); });
     $('verifyPdfInput').addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0];
@@ -5930,6 +6029,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     beginImport: beginImport,
     openSignModal: openSignModal,
     verifyPdfFile: verifyPdfFile,
+    downloadSigningRootCert: downloadSigningRootCert,
     getSigningInfo: function () { return signingInfo; }
   };
 

@@ -3,6 +3,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
+import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -93,7 +94,7 @@ const signDataDir = path.join(os.tmpdir(), 'asset-sign-e2e-' + process.pid);
 await fsp.rm(signDataDir, { recursive: true, force: true });
 const signServer = spawn(process.execPath, [path.join(root, 'sign-service', 'server.mjs')], {
   cwd: root,
-  env: { ...process.env, PORT: String(signPort), HOST: '127.0.0.1', DATA_DIR: signDataDir, SIGN_ORG: '星火智造', SIGN_CN: '在线签发服务' },
+  env: { ...process.env, PORT: String(signPort), HOST: '127.0.0.1', DATA_DIR: signDataDir, SIGN_ORG: '星火智造', SIGN_CN: '星火智造' },
   stdio: ['ignore', 'pipe', 'pipe']
 });
 let signServerLog = '';
@@ -419,11 +420,27 @@ try {
     assert(await page.locator('#signServiceBox').evaluate(el => el.classList.contains('is-ok')), '在线签发服务应可用：' + await page.locator('#signServiceText').innerText());
     const svcText = await page.locator('#signServiceText').innerText();
     assert(svcText.includes('星火智造') && svcText.includes('在线签发服务'), '应显示在线签发主体：' + svcText);
+    const signInfo0 = await page.evaluate(() => window.AssetPdfSign.getSigningInfo());
+    assert(signInfo0.subject.org === '星火智造' && signInfo0.subject.cn === '星火智造', '签名证书主体应为星火智造');
+    assert(signInfo0.rootSubject && signInfo0.rootSubject.cn === '星火智造 电子签章根证书' && signInfo0.chain === true, '应返回根证书信息：' + JSON.stringify(signInfo0.rootSubject));
+    assert(svcText.includes('星火智造 电子签章根证书') && svcText.includes('根证书 SHA-256'), '签发弹窗应显示根证书与指纹：' + svcText);
     const sum0 = (await page.locator('#signSummary').innerText()).replace(/\s+/g, ' ');
     assert(sum0.includes('0 / 5') && sum0.includes('未核对 5 条（按异常情况列示）'), '未核对应显示为异常：' + sum0);
     assert(sum0.includes('异常情况 5 项') && sum0.includes('未核对 5 条 · 未登记条码 0 种'), '异常情况应包含未核对资产：' + sum0);
     await page.locator('#signModal .modal-foot [data-close]').click();
     await page.locator('#signModal').waitFor({ state: 'hidden' });
+    // 下载根证书：DER 指纹应与在线服务返回的根证书指纹一致（供 Acrobat 信任后显示签名有效）
+    const [dlCert] = await Promise.all([
+      page.waitForEvent('download', { timeout: 20000 }),
+      page.locator('#btnDownloadCert').click()
+    ]);
+    eq(dlCert.suggestedFilename(), '星火智造_电子签章根证书.cer');
+    const rootCertPath = path.join(os.tmpdir(), 'asset-root-cert-' + process.pid + '.cer');
+    await dlCert.saveAs(rootCertPath);
+    const rootCertBytes = await fsp.readFile(rootCertPath);
+    eq(rootCertBytes.subarray(0, 2).toString('hex'), '3082', '根证书应为 DER X.509');
+    const rootFp = crypto.createHash('sha256').update(rootCertBytes).digest('hex').toUpperCase();
+    eq(rootFp, signInfo0.rootCertFingerprint, '下载的根证书指纹应与在线服务一致');
 
     // 2) 拍照识别 monitor 两次：首次核对 + 重复扫描；手动输入两个台账编号 + 一个未登记编号
     await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));
@@ -486,7 +503,8 @@ try {
     const okPartialRaw = await page.locator('#verifyBody').innerText();
     const okPartial = okPartialRaw.replace(/\s+/g, ' ');
     assert(okPartialRaw.includes('数字签名有效') && okPartialRaw.includes('文件未被篡改'), '部分核对 PDF 验签应有效：' + okPartialRaw.slice(0, 160));
-    assert(okPartial.includes('星火智造 / 在线签发服务') && okPartial.includes('张老师'), '验签结果应显示签发主体与经办人');
+    assert(okPartial.includes('签发主体 星火智造 签发时间') && okPartial.includes('张老师'), '验签结果应显示签发主体与经办人：' + okPartial);
+    assert(okPartial.includes('星火智造 电子签章根证书') && okPartial.includes('证书链签名校验通过') && okPartial.includes('根证书 SHA-256 指纹') && okPartial.includes('下载签发证书'), '验签结果应显示证书链与 Acrobat 信任指引：' + okPartial);
     assert(okPartial.includes('已核对 3 条 / 共 5 条 · 未核对 2 条（按异常情况列示）'), '验签结果应显示核对结果与未核对异常：' + okPartial);
     assert(okPartial.includes('异常情况 共 3 项：未核对（未登记）资产 2 条 + 未登记条码 1 种'), '验签结果应显示异常情况合计：' + okPartial);
     assert(okPartial.includes('未核对（未登记）资产 2 条（前 2 条：1003050270、1003050271）'), '验签结果应列出未核对资产编号：' + okPartial);
@@ -555,7 +573,8 @@ try {
     const okFullRaw = await page.locator('#verifyBody').innerText();
     const okFull = okFullRaw.replace(/\s+/g, ' ');
     assert(okFullRaw.includes('数字签名有效') && okFullRaw.includes('文件未被篡改'), '完整 PDF 验签应有效：' + okFullRaw.slice(0, 160));
-    assert(okFull.includes('星火智造 / 在线签发服务') && okFull.includes('张老师'), '完整 PDF 验签应显示签发主体与经办人');
+    assert(okFull.includes('签发主体 星火智造 签发时间') && okFull.includes('张老师'), '完整 PDF 验签应显示签发主体与经办人：' + okFull);
+    assert(okFull.includes('星火智造 电子签章根证书') && okFull.includes('证书链签名校验通过') && okFull.includes('根证书 SHA-256 指纹'), '完整 PDF 验签应显示证书链：' + okFull);
     assert(okFull.includes('已核对 5 条 / 共 5 条 · 未核对 0 条（全部核对完成）'), '完整 PDF 验签应显示 5/5：' + okFull);
     assert(okFull.includes('异常情况 共 1 项：未核对（未登记）资产 0 条 + 未登记条码 1 种'), '完整 PDF 验签应显示异常情况：' + okFull);
     assert(okFull.includes('未登记条码 1 种 · 共扫到 1 次；重复识别 1 次'), '完整 PDF 验签应显示未登记条码统计：' + okFull);
@@ -570,6 +589,7 @@ try {
     await fsp.rm(partialPath, { force: true }).catch(() => {});
     await fsp.rm(fullPath, { force: true }).catch(() => {});
     await fsp.rm(tamperPath, { force: true }).catch(() => {});
+    await fsp.rm(rootCertPath, { force: true }).catch(() => {});
   });
 
   await check('桌面端：Excel 导入 → 两张标签照片识别 → 重复扫描 → 手工/撤销 → 导出 → 刷新持久化 → 替换与重置', async () => {

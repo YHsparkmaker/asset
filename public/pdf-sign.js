@@ -67,6 +67,11 @@
   function groupFingerprint(hex) {
     return (String(hex || '').toUpperCase().match(/.{1,4}/g) || []).join(' ');
   }
+  function subjectDisplay(name) {
+    if (!name) return '';
+    if (name.org && name.cn && name.org !== name.cn) return name.org + ' / ' + name.cn;
+    return name.org || name.cn || '';
+  }
   function bytesToBase64(bytes) {
     var s = '';
     for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
@@ -234,6 +239,8 @@
       throw new Error('证书字段不完整');
     }
     var validityKids = children(certDer, validityTlv);
+    var certSignature = top[2] && top[2].tag === 0x03 && top[2].end > top[2].contentStart + 1
+      ? certDer.subarray(top[2].contentStart + 1, top[2].end).slice() : null;
     return {
       der: certDer.slice(),
       tbsDer: rawOf(certDer, tbs).slice(),
@@ -246,7 +253,8 @@
       validityDer: rawOf(certDer, validityTlv).slice(),
       notBefore: validityKids[0] ? parseDerTime(certDer, validityKids[0]) : null,
       notAfter: validityKids[1] ? parseDerTime(certDer, validityKids[1]) : null,
-      spkiDer: rawOf(certDer, spkiTlv).slice()
+      spkiDer: rawOf(certDer, spkiTlv).slice(),
+      signature: certSignature
     };
   }
 
@@ -292,6 +300,19 @@
     }
     if (!data.cms) throw new Error('在线签发服务未返回签名数据');
     return data;
+  }
+  async function getSigningRootCert() {
+    var resp;
+    try {
+      resp = await global.fetch(apiUrl('api/signing-cert'), { cache: 'no-store' });
+    } catch (e) {
+      throw new Error('无法连接在线签发服务，请检查网络后重试');
+    }
+    if (!resp.ok) throw new Error('下载签发根证书失败（HTTP ' + resp.status + '）');
+    var buf = await resp.arrayBuffer();
+    var bytes = new Uint8Array(buf);
+    if (bytes.length < 200) throw new Error('签发根证书数据异常');
+    return bytes;
   }
 
   /* ---------------- PDF 生成（留出 CMS 签名位） ---------------- */
@@ -555,10 +576,16 @@
       var signerInfos = sdParts[si];
       if (!signerInfos || signerInfos.tag !== 0x31) throw new Error('签名者信息缺失');
       if (!certsTlv) throw new Error('签名未内嵌证书');
-      var certTlv = parseTlv(cms, certsTlv.contentStart, certsTlv.end);
-      if (certTlv.tag !== 0x30) throw new Error('内嵌证书结构异常');
-      var certBytes = rawOf(cms, certTlv).slice();
-      var cert = parseCertificate(certBytes);
+      var certList = [];
+      var certPos = certsTlv.contentStart;
+      while (certPos < certsTlv.end) {
+        var certEntry = parseTlv(cms, certPos, certsTlv.end);
+        if (certEntry.tag === 0x30) {
+          try { certList.push(parseCertificate(cms.subarray(certEntry.start, certEntry.end))); } catch (e) {}
+        }
+        certPos = certEntry.end;
+      }
+      if (!certList.length) throw new Error('签名未内嵌可用证书');
 
       var signerList = children(cms, signerInfos);
       if (!signerList.length) throw new Error('签名者信息为空');
@@ -572,9 +599,14 @@
       if (sidKids.length < 2) throw new Error('签名者标识不完整');
       var sidIssuer = rawOf(cms, sidKids[0]);
       var sidSerial = stripLeadingZeros(contentOf(cms, sidKids[1]));
-      if (!equalBytes(sidIssuer, cert.issuerDer) || !equalBytes(sidSerial, cert.serialValue)) {
-        throw new Error('签名者证书与签发标识不匹配');
+      var cert = null;
+      for (var certIdx = 0; certIdx < certList.length; certIdx++) {
+        if (equalBytes(sidIssuer, certList[certIdx].issuerDer) && equalBytes(sidSerial, certList[certIdx].serialValue)) {
+          cert = certList[certIdx];
+          break;
+        }
       }
+      if (!cert) throw new Error('未找到与签名者标识匹配的内嵌证书');
       var signerDigestAlg = siParts[idx++];
       if (signerDigestAlg) {
         var sdaKids = children(cms, signerDigestAlg);
@@ -627,7 +659,34 @@
           summary = JSON.parse(new TextDecoder('utf-16be').decode(raw));
         } catch (e) { summary = null; }
       }
-      var selftIssued = equalBytes(cert.issuerDer, cert.subjectDer);
+      var selfIssued = equalBytes(cert.issuerDer, cert.subjectDer);
+      var issuerCert = null;
+      if (!selfIssued) {
+        for (var ic = 0; ic < certList.length; ic++) {
+          var cand = certList[ic];
+          if (cand !== cert && equalBytes(cand.subjectDer, cert.issuerDer)) { issuerCert = cand; break; }
+        }
+      }
+      var chainVerified = false;
+      if (issuerCert && cert.signature) {
+        try {
+          var issuerKey = await subtle.importKey('spki', issuerCert.spkiDer, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+          chainVerified = await subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, issuerKey, cert.signature, cert.tbsDer);
+        } catch (e) { chainVerified = false; }
+      }
+      var issuerCertInfo = null;
+      if (issuerCert && chainVerified) {
+        var issuerFp = bytesToHex(new Uint8Array(await subtle.digest('SHA-256', issuerCert.der)));
+        issuerCertInfo = {
+          subject: issuerCert.subject,
+          subjectText: subjectDisplay(issuerCert.subject),
+          fingerprint: issuerFp,
+          fingerprintGrouped: groupFingerprint(issuerFp),
+          notBefore: issuerCert.notBefore,
+          notAfter: issuerCert.notAfter,
+          selfIssued: equalBytes(issuerCert.issuerDer, issuerCert.subjectDer)
+        };
+      }
       return {
         valid: true,
         fileSize: bytes.length,
@@ -638,8 +697,11 @@
         certFingerprintGrouped: groupFingerprint(certFingerprint),
         serialHex: bytesToHex(cert.serialValue),
         subject: cert.subject,
+        subjectText: subjectDisplay(cert.subject),
         issuer: cert.issuer,
-        selfIssued: selftIssued,
+        selfIssued: selfIssued,
+        chainVerified: chainVerified,
+        issuerCert: issuerCertInfo,
         notBefore: cert.notBefore,
         notAfter: cert.notAfter,
         signingTime: attrs.signingTime || (summary && summary.issuedAt ? new Date(summary.issuedAt) : null),
@@ -654,12 +716,14 @@
 
   global.AssetPdfSign = {
     getSigningInfo: getSigningInfo,
+    getSigningRootCert: getSigningRootCert,
     requestSignature: requestSignature,
     preparePdf: preparePdf,
     digestPreparedPdf: digestPreparedPdf,
     embedSignature: embedSignature,
     verifyPdf: verifyPdf,
     groupFingerprint: groupFingerprint,
+    subjectDisplay: subjectDisplay,
     bytesToHex: bytesToHex,
     bytesToBase64: bytesToBase64
   };
