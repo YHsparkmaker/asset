@@ -185,7 +185,7 @@ try {
     await recBrowser.close();
   });
 
-  await check('导入预设：高二责任书 12.21 可选择全部区域或单个班级/办公室，载入后进入核对模式', async () => {
+  await check('导入预设：高一/高二/高三责任书可搜索并选择全部区域或单个班级/办公室，载入后进入核对模式', async () => {
     const presetBrowser = await chromium.launch({ executablePath: browserPath, headless: true });
     const context = await presetBrowser.newContext({ viewport: { width: 1280, height: 950 }, locale: 'zh-CN' });
     const page = await context.newPage();
@@ -193,16 +193,30 @@ try {
     await page.goto(base, { waitUntil: 'networkidle' });
     await page.locator('#btnPreset').click();
     await page.locator('#presetModal').waitFor({ state: 'visible' });
-    eq(await page.locator('#presetList .preset-card').count(), 1);
-    assert((await page.locator('#presetList .preset-card').innerText()).includes('高二责任书 12.21'), '应列出高二责任书预设');
+    eq(await page.locator('#presetList .preset-card').count(), 3, '应列出高一、高二、高三三个预设');
+    const cardsText = await page.locator('#presetList').innerText();
+    assert(cardsText.includes('高一责任书 12.21') && cardsText.includes('高二责任书 12.21') && cardsText.includes('高三责任书 12.21'), '应列出高一、高二与高三责任书预设');
+    eq(await page.locator('#presetSearchMeta').innerText(), '共 3 个预设');
+    // 首次打开默认选中第一个（高一）
+    assert((await page.locator('#presetList .preset-card.is-active').innerText()).includes('高一责任书 12.21'), '首次打开默认选中高一责任书');
     const scopeCount = await page.locator('#presetScope option').count();
-    eq(scopeCount, 39, '范围下拉应为全部区域 + 38 个班级/办公室/仓库');
+    eq(scopeCount, 34, '高一范围下拉应为全部区域 + 33 个班级/办公室/仓库');
     eq(await page.locator('#presetScope').inputValue(), '__all__');
-    const allHint = await page.locator('#presetHint').innerText();
-    assert(allHint.includes('38 个区域') && allHint.includes('2,980 条资产'), '全部区域提示应显示 38 个区域与 2,980 条资产：' + allHint);
-    assert((await page.locator('#presetPreviewMeta').innerText()).includes('2,980'), '预览应显示总数');
+    const g1Hint = await page.locator('#presetHint').innerText();
+    assert(g1Hint.includes('33 个区域') && g1Hint.includes('3,079 条资产'), '高一全部区域提示应显示 33 个区域与 3,079 条资产：' + g1Hint);
+    assert((await page.locator('#presetPreviewMeta').innerText()).includes('3,079'), '高一预览应显示总数');
     eq(await page.locator('#presetPreview tbody tr').count(), 5, '预览应显示前 5 条');
     assert((await page.locator('#presetPreview').innerText()).includes('责任区域'), '预览应包含责任区域列');
+
+    // 切到高二预设
+    await page.locator('#presetList [data-preset-id="gaoer-responsibility-20261221"]').click();
+    await page.waitForTimeout(100);
+    assert((await page.locator('#presetList .preset-card.is-active').innerText()).includes('高二责任书 12.21'));
+    eq(await page.locator('#presetScope option').count(), 39, '高二范围下拉应为全部区域 + 38 个班级/办公室/仓库');
+    eq(await page.locator('#presetScope').inputValue(), '__all__');
+    const allHint = await page.locator('#presetHint').innerText();
+    assert(allHint.includes('38 个区域') && allHint.includes('2,980 条资产'), '高二全部区域提示应显示 38 个区域与 2,980 条资产：' + allHint);
+    assert((await page.locator('#presetPreviewMeta').innerText()).includes('2,980'), '高二预览应显示总数');
 
     await page.locator('#presetScope').selectOption('教学楼401-402高二1班');
     await page.waitForTimeout(100);
@@ -234,6 +248,7 @@ try {
     await page.locator('#importSourceModal').waitFor({ state: 'visible' });
     await page.locator('#btnImportPresetEntry').click();
     await page.locator('#presetModal').waitFor({ state: 'visible' });
+    assert((await page.locator('#presetList .preset-card.is-active').innerText()).includes('高二责任书 12.21'), '再次打开应记住上次选中的高二预设');
     await page.locator('#presetScope').selectOption('__all__');
     await page.waitForTimeout(100);
     await page.locator('#btnConfirmPreset').click();
@@ -249,6 +264,94 @@ try {
     eq(allInfo.rows, 2980);
     eq(allInfo.areaCount, 38);
     eq(allInfo.probeArea, '教学楼403高二办公室1');
+
+    // 预设搜索：按年级搜索自动切到高三，可整份导入
+    await page.locator('#btnImport').click();
+    await page.locator('#importSourceModal').waitFor({ state: 'visible' });
+    await page.locator('#btnImportPresetEntry').click();
+    await page.locator('#presetModal').waitFor({ state: 'visible' });
+    await page.locator('#presetSearch').fill('高三');
+    await page.waitForTimeout(120);
+    eq(await page.locator('#presetList .preset-card').count(), 1, '搜索“高三”应只剩高三预设');
+    assert((await page.locator('#presetList .preset-card').innerText()).includes('高三责任书 12.21'));
+    eq(await page.locator('#presetSearchMeta').innerText(), '匹配 1 / 3 个预设');
+    eq(await page.locator('#presetScope').inputValue(), '__all__');
+    eq(await page.locator('#presetScope option').count(), 40, '高三预设应为全部区域 + 39 个名称含“高三”的区域');
+    const g3Hint = await page.locator('#presetHint').innerText();
+    assert(g3Hint.includes('49 个区域') && g3Hint.includes('3,756 条资产'), '高三全部区域提示应显示 49 个区域与 3,756 条资产：' + g3Hint);
+    assert((await page.locator('#presetPreviewMeta').innerText()).includes('3,756'), '高三预览应显示 3,756 条');
+
+    // 多关键词：年级 + 区域类型，只保留匹配的区域且不提供“全部区域”
+    await page.locator('#presetSearch').fill('高三 办公室');
+    await page.waitForTimeout(120);
+    eq(await page.locator('#presetScope option').count(), 10, '应匹配高三 10 个办公室');
+    eq(await page.locator('#presetScope').inputValue(), '教学楼103高三办公室1');
+    eq(await page.locator('#presetScopeTag').innerText(), '匹配 10 项');
+    const officeHint = await page.locator('#presetHint').innerText();
+    assert(officeHint.includes('教学楼103高三办公室1') && officeHint.includes('30 条资产'), '搜索后应默认选中首个匹配区域并预览：' + officeHint);
+    assert((await page.locator('#presetPreviewMeta').innerText()).includes('30'), '办公室预览应为 30 条');
+
+    // 无匹配：提示空状态并禁用载入
+    await page.locator('#presetSearch').fill('不存在的关键词xyz');
+    await page.waitForTimeout(120);
+    eq(await page.locator('#presetList .preset-card').count(), 0);
+    assert((await page.locator('#presetList .preset-empty').innerText()).includes('没有找到匹配'), '无匹配时应显示空状态');
+    eq(await page.locator('#btnConfirmPreset').isDisabled(), true, '无匹配时载入按钮应禁用');
+    assert((await page.locator('#presetHint').innerText()).includes('没有找到'), '无匹配时提示应说明');
+
+    // 清空搜索：恢复全部预设，保持之前选中的高三
+    await page.locator('#btnClearPresetSearch').click();
+    await page.waitForTimeout(120);
+    eq(await page.locator('#presetList .preset-card').count(), 3, '清空搜索应恢复三个预设');
+    assert((await page.locator('#presetList .preset-card.is-active').innerText()).includes('高三责任书 12.21'), '清空搜索应保持高三选中');
+    eq(await page.locator('#presetScope option').count(), 50, '高三未搜索时应为全部区域 + 49 个区域');
+    eq(await page.locator('#presetScope').inputValue(), '__all__');
+    eq(await page.locator('#presetSearchMeta').innerText(), '共 3 个预设');
+    assert((await page.locator('#btnClearPresetSearch').isHidden()), '清空后清除按钮应隐藏');
+
+    // 选中单个高三班级/办公室并载入
+    await page.locator('#presetScope').selectOption('教学楼103高三办公室1');
+    await page.waitForTimeout(100);
+    await page.locator('#btnConfirmPreset').click();
+    await page.waitForTimeout(500);
+    eq(await page.locator('#statTotal').innerText(), '30');
+    const g3Meta = await page.locator('#ledgerMeta').innerText();
+    assert(g3Meta.includes('高三责任书 12.21') && g3Meta.includes('教学楼103高三办公室1'), '台账信息应包含高三预设与所选区域：' + g3Meta);
+    const g3Info = await page.evaluate(() => {
+      const l = window.__assetApp.getState().ledger;
+      return { rows: l.rows.length, firstCode: l.rows[0].code, area: l.rows[0].cells[l.mapping.location], presetId: l.presetId };
+    });
+    eq(g3Info.rows, 30);
+    eq(g3Info.firstCode, '101003120104700072');
+    eq(g3Info.area, '教学楼103高三办公室1');
+    eq(g3Info.presetId, 'gaosan-responsibility-20261221');
+
+    // 预设搜索高一的单个区域并直接载入
+    await page.locator('#btnImport').click();
+    await page.locator('#importSourceModal').waitFor({ state: 'visible' });
+    await page.locator('#btnImportPresetEntry').click();
+    await page.locator('#presetModal').waitFor({ state: 'visible' });
+    await page.locator('#presetSearch').fill('高一 会议室');
+    await page.waitForTimeout(120);
+    eq(await page.locator('#presetList .preset-card').count(), 1, '搜索“高一 会议室”应只剩高一预设');
+    assert((await page.locator('#presetList .preset-card').innerText()).includes('高一责任书 12.21'));
+    eq(await page.locator('#presetScope option').count(), 1, '应只匹配高一会议室');
+    eq(await page.locator('#presetScope').inputValue(), '教学楼324高一会议室');
+    eq(await page.locator('#presetScopeTag').innerText(), '匹配 1 项');
+    assert((await page.locator('#presetHint').innerText()).includes('12 条资产'), '高一会议室应为 12 条资产');
+    await page.locator('#btnConfirmPreset').click();
+    await page.waitForTimeout(500);
+    eq(await page.locator('#statTotal').innerText(), '12');
+    const g1Meta = await page.locator('#ledgerMeta').innerText();
+    assert(g1Meta.includes('高一责任书 12.21') && g1Meta.includes('教学楼324高一会议室'), '台账信息应包含高一预设与会议室：' + g1Meta);
+    const g1Info = await page.evaluate(() => {
+      const l = window.__assetApp.getState().ledger;
+      return { rows: l.rows.length, firstCode: l.rows[0].code, area: l.rows[0].cells[l.mapping.location], presetId: l.presetId };
+    });
+    eq(g1Info.rows, 12);
+    eq(g1Info.firstCode, '101003120202000171');
+    eq(g1Info.area, '教学楼324高一会议室');
+    eq(g1Info.presetId, 'gaoyi-responsibility-20261221');
     eq(errors.length, 0, '导入预设不应有 JS 错误：' + errors.join(' | '));
     await context.close();
     await presetBrowser.close();
@@ -450,10 +553,10 @@ try {
     const errors = trackErrors(page);
     await page.goto(pathToFileURL(path.join(root, '资产盘点助手.html')).href, { waitUntil: 'load' });
     assert(await page.locator('#emptyState').isVisible(), '离线文件应能正常渲染引导页');
-    assert(await page.evaluate(() => Array.isArray(window.ASSET_IMPORT_PRESETS) && window.ASSET_IMPORT_PRESETS.length === 1 && window.ASSET_IMPORT_PRESETS[0].sheets.length === 38), '离线单文件应内嵌导入预设');
+    assert(await page.evaluate(() => Array.isArray(window.ASSET_IMPORT_PRESETS) && window.ASSET_IMPORT_PRESETS.length === 3 && window.ASSET_IMPORT_PRESETS[0].sheets.length === 33 && window.ASSET_IMPORT_PRESETS[1].sheets.length === 38 && window.ASSET_IMPORT_PRESETS[2].sheets.length === 49), '离线单文件应内嵌高一、高二、高三导入预设');
     await page.locator('#btnPreset').click();
     await page.locator('#presetModal').waitFor({ state: 'visible' });
-    eq(await page.locator('#presetScope option').count(), 39, '离线单文件预设应可选择全部或 38 个区域');
+    eq(await page.locator('#presetScope option').count(), 34, '离线单文件默认高一预设应可选择全部或 33 个区域');
     await page.locator('#presetModal .modal-head [data-close="presetModal"]').click();
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(shotDir, 'mobile-empty.png'), fullPage: true });
@@ -511,7 +614,7 @@ try {
     await context.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
     assert(await page.locator('#emptyState').isVisible(), '断网刷新后应仍能从缓存打开应用');
-    assert(await page.evaluate(() => !!(window.ASSET_IMPORT_PRESETS && window.ASSET_IMPORT_PRESETS[0] && window.ASSET_IMPORT_PRESETS[0].sheets.length === 38)), '断网状态下应能从缓存加载导入预设');
+    assert(await page.evaluate(() => !!(window.ASSET_IMPORT_PRESETS && window.ASSET_IMPORT_PRESETS.length === 3 && window.ASSET_IMPORT_PRESETS[0] && window.ASSET_IMPORT_PRESETS[0].sheets.length === 33 && window.ASSET_IMPORT_PRESETS[1] && window.ASSET_IMPORT_PRESETS[1].sheets.length === 38 && window.ASSET_IMPORT_PRESETS[2] && window.ASSET_IMPORT_PRESETS[2].sheets.length === 49)), '断网状态下应能从缓存加载高一、高二、高三导入预设');
     await page.waitForFunction(() => /就绪|失败/.test(document.querySelector('#engineBadgeText').textContent), null, { timeout: 30000 });
     assert((await page.locator('#engineBadgeText').innerText()).includes('就绪'), '离线状态下 WASM 识别引擎应从缓存加载');
     await uploadPhoto(page, path.join(root, 'samples', 'monitor.jpg'));

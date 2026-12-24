@@ -250,6 +250,44 @@ test('导入预设：全部区域/单个区域可切换，责任区域与使用�
   eq(threw, true, '不存在的范围应报错');
 });
 
+test('预设搜索：按预设标题/年级/区域名筛选，多关键词同时命中，无结果显示空', () => {
+  const presets = [
+    { id: 'g2', title: '高二责任书 12.21', gradeName: '高二年级', sourceName: '高二责任书12.21(1).xls', description: '高二年级 3 个区域资产责任书', sheets: [
+      { name: '教学楼401-402高二1班', rows: [] }, { name: '教学楼403高二办公室1', rows: [] }, { name: '3号教学楼走廊', rows: [] }
+    ] },
+    { id: 'g3', title: '高三责任书 12.21', gradeName: '高三年级', sourceName: '高三责任书12.21.xls', description: '高三年级 3 个区域资产责任书', sheets: [
+      { name: '教学楼101-102高三1班', rows: [] }, { name: '教学楼103高三办公室1', rows: [] }, { name: '一楼厢房大厅', rows: [] }
+    ] }
+  ];
+  let r = Core.searchPresets(presets, '');
+  eq(r.length, 2);
+  eq(r[0].titleMatch, true);
+  eq(r[0].scopes.length, 3, '空搜索应返回全部区域');
+  r = Core.searchPresets(presets, '高三');
+  eq(r.length, 1);
+  eq(r[0].preset.id, 'g3');
+  eq(r[0].titleMatch, true, '年级命中标题应可整份导入');
+  eq(r[0].scopes.length, 2, '名称含“高三”的区域命中 2 个，不含的如“一楼厢房大厅”不命中');
+  r = Core.searchPresets(presets, '办公室');
+  eq(r.length, 2);
+  eq(r[0].titleMatch, false, '仅描述里出现“办公室”不应视为整份命中');
+  eq(r[1].titleMatch, false);
+  eq(r[0].scopes.join(','), '教学楼403高二办公室1');
+  eq(r[1].scopes.join(','), '教学楼103高三办公室1');
+  r = Core.searchPresets(presets, '高三 办公室');
+  eq(r.length, 1);
+  eq(r[0].titleMatch, false, '区域限定后不应整份导入');
+  eq(r[0].scopes.join(','), '教学楼103高三办公室1');
+  r = Core.searchPresets(presets, '12.21');
+  eq(r.length, 2);
+  eq(r[0].titleMatch && r[1].titleMatch, true);
+  r = Core.searchPresets(presets, '走廊');
+  eq(r.length, 1);
+  eq(r[0].preset.id, 'g2');
+  eq(r[0].scopes.join(','), '3号教学楼走廊');
+  eq(Core.searchPresets(presets, '不存在的关键词').length, 0);
+});
+
 test('记录模式：未导入台账直接记录编号，重复只累计次数，不产生异常', () => {
   const s = Core.createState(null);
   eq(Core.isRecordMode(s), true);

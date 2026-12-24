@@ -1257,20 +1257,28 @@
     var list = getPresets();
     $('btnImportPresetEntry').hidden = list.length === 0;
     if (list.length) {
-      var p = list[0], st = presetSheetStats(p);
-      setText('importPresetEntryHint', p.title + ' · ' + formatCount(st.sheets) + ' 个区域 · ' + formatCount(st.rows) + ' 条资产，可选择全部或单个区域');
+      var parts = list.map(function (p) {
+        var st = presetSheetStats(p);
+        return p.title + '（' + formatCount(st.sheets) + ' 个区域 · ' + formatCount(st.rows) + ' 条）';
+      });
+      setText('importPresetEntryHint', '已内置 ' + formatCount(list.length) + ' 个预设：' + parts.join('、') + '；可搜索并选择全部或单个区域');
     }
     openModal('importSourceModal');
   }
-  function renderPresetList(activePreset) {
-    var list = getPresets();
+  function readPresetQuery() {
+    var el = $('presetSearch');
+    return el ? (el.value || '').trim() : '';
+  }
+  function renderPresetList(matches, activePreset, query) {
     var html = '';
-    list.forEach(function (p) {
+    matches.forEach(function (m) {
+      var p = m.preset;
       var st = presetSheetStats(p);
-      var active = p.id === activePreset.id;
+      var active = !!activePreset && p.id === activePreset.id;
+      var hitText = query && m.scopes.length < st.sheets ? ' · 区域名命中 ' + formatCount(m.scopes.length) + ' 个' : '';
       html += '<button type="button" class="preset-card' + (active ? ' is-active' : '') + '" data-preset-id="' + esc(p.id) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
         '<span class="preset-radio" aria-hidden="true"></span>' +
-        '<span class="preset-copy"><strong>' + esc(p.title) + '</strong><span>' + esc(p.description || '') + '</span><small>' + esc(p.sourceName || '') + ' · ' + formatCount(st.sheets) + ' 个区域 · ' + formatCount(st.rows) + ' 条资产</small></span>' +
+        '<span class="preset-copy"><strong>' + esc(p.title) + '</strong><span>' + esc(p.description || '') + '</span><small>' + esc(p.sourceName || '') + ' · ' + formatCount(st.sheets) + ' 个区域 · ' + formatCount(st.rows) + ' 条资产' + hitText + '</small></span>' +
         '</button>';
     });
     $('presetList').innerHTML = html;
@@ -1320,28 +1328,77 @@
         ? '载入后将从记录模式切换为核对模式，之后扫码会与预设台账编号匹配。预设数据只在本机浏览器中处理，不会上传。'
         : '载入后可在上方切换全部区域或单个班级/办公室。预设数据只在本机浏览器中处理，不会上传。');
   }
-  function renderPresetModal() {
-    var preset = getActivePreset();
-    if (!preset) return;
-    renderPresetList(preset);
+  function renderPresetScopeOptions(match, query) {
+    var preset = match.preset;
     var sel = $('presetScope');
     var prev = sel.value;
     var total = presetSheetStats(preset);
-    sel.replaceChildren();
-    sel.appendChild(new Option('全部区域（' + formatCount(total.sheets) + ' 个 · ' + formatCount(total.rows) + ' 条资产）', '__all__'));
-    (preset.sheets || []).forEach(function (s) {
+    var hasQuery = !!query;
+    var addScope = function (s) {
       sel.appendChild(new Option(s.name + '（' + formatCount((s.rows || []).length) + ' 条资产）', s.name));
-    });
+    };
+    sel.replaceChildren();
+    if (!hasQuery) {
+      sel.appendChild(new Option('全部区域（' + formatCount(total.sheets) + ' 个 · ' + formatCount(total.rows) + ' 条资产）', '__all__'));
+      (preset.sheets || []).forEach(addScope);
+    } else {
+      // 标题/年级/文件名命中时可导入整个预设；区域名命中的工作表一并列出
+      if (match.titleMatch) sel.appendChild(new Option('全部区域（' + formatCount(total.sheets) + ' 个 · ' + formatCount(total.rows) + ' 条资产）', '__all__'));
+      var allowed = {};
+      match.scopes.forEach(function (name) { allowed[name] = true; });
+      (preset.sheets || []).forEach(function (s) { if (allowed[s.name]) addScope(s); });
+    }
     var stillValid = false;
     for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === prev) { stillValid = true; break; }
-    sel.value = stillValid ? prev : '__all__';
+    if (stillValid) sel.value = prev;
+    else sel.selectedIndex = sel.options.length ? 0 : -1;
+    $('presetScopeTag').textContent = hasQuery ? '匹配 ' + formatCount(sel.options.length) + ' 项' : '可选择';
+  }
+  function renderPresetModal() {
+    var query = readPresetQuery();
+    var list = getPresets();
+    var matches = Core.searchPresets(list, query);
+    var current = findPreset(activePresetId);
+    var activeMatch = null;
+    for (var i = 0; i < matches.length; i++) {
+      if (current && matches[i].preset.id === current.id) { activeMatch = matches[i]; break; }
+    }
+    if (!activeMatch && matches.length) {
+      activeMatch = matches[0];
+      activePresetId = activeMatch.preset.id;
+    }
+    $('presetSearchMeta').textContent = query
+      ? ('匹配 ' + formatCount(matches.length) + ' / ' + formatCount(list.length) + ' 个预设')
+      : ('共 ' + formatCount(list.length) + ' 个预设');
+    if (!activeMatch) {
+      renderPresetList(matches, null, query);
+      $('presetList').innerHTML = '<div class="preset-empty"><strong>没有找到匹配的预设或区域</strong>换个关键词试试，或清空搜索查看全部预设</div>';
+      $('presetScope').replaceChildren();
+      $('presetScope').disabled = true;
+      $('presetScopeTag').textContent = '无匹配';
+      $('presetHint').className = 'import-hint is-error';
+      $('presetHint').textContent = '没有找到匹配“' + query + '”的预设或区域，可尝试：高三、办公室、1班 等关键词。';
+      $('presetPreview').innerHTML = '<div class="preview-empty">没有匹配的数据</div>';
+      $('presetPreviewMeta').textContent = '';
+      $('presetNote').textContent = '';
+      $('presetNote').className = 'import-note';
+      $('btnConfirmPreset').disabled = true;
+      return;
+    }
+    renderPresetList(matches, activeMatch.preset, query);
+    $('presetScope').disabled = false;
+    renderPresetScopeOptions(activeMatch, query);
     updatePresetPreview();
   }
   function openPresetModal(presetId) {
     var list = getPresets();
     if (!list.length) { toast('当前没有可用的导入预设'); return; }
-    activePresetId = presetId && findPreset(presetId) ? presetId : list[0].id;
-    $('presetScope').value = '';
+    // 指定了预设就用指定的；否则沿用本次会话上次选择的预设，首次打开默认第一个（高一）
+    if (presetId && findPreset(presetId)) activePresetId = presetId;
+    else if (!findPreset(activePresetId)) activePresetId = list[0].id;
+    $('presetSearch').value = '';
+    $('btnClearPresetSearch').hidden = true;
+    $('presetScope').replaceChildren();
     renderPresetModal();
     openModal('presetModal');
   }
@@ -1590,6 +1647,16 @@
       activePresetId = card.getAttribute('data-preset-id');
       $('presetScope').value = '';
       renderPresetModal();
+    });
+    $('presetSearch').addEventListener('input', function () {
+      $('btnClearPresetSearch').hidden = !$('presetSearch').value;
+      renderPresetModal();
+    });
+    $('btnClearPresetSearch').addEventListener('click', function () {
+      $('presetSearch').value = '';
+      $('btnClearPresetSearch').hidden = true;
+      renderPresetModal();
+      try { $('presetSearch').focus(); } catch (e) {}
     });
     $('presetScope').addEventListener('change', updatePresetPreview);
     $('btnConfirmPreset').addEventListener('click', confirmPresetLoad);

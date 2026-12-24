@@ -437,7 +437,14 @@ a { color: var(--primary); }
 .record-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
 
 /* 导入预设选择 */
+.preset-search-row { margin: 4px 0 4px; }
+.preset-search { flex: 1 1 auto; width: 100%; }
+.preset-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 2px 0; font-size: 12px; font-weight: 680; color: var(--ink-2); }
+.preset-list-head span:last-child { font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--muted); }
 .preset-list { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 12px; }
+.preset-list:empty { display: none; }
+.preset-empty { padding: 22px 14px; text-align: center; border: 1px dashed var(--line-strong); border-radius: 14px; background: var(--surface-soft); color: var(--muted); font-size: 12.5px; line-height: 1.7; }
+.preset-empty strong { display: block; font-size: 13.5px; color: var(--ink-2); margin-bottom: 2px; }
 .preset-card {
   width: 100%; display: flex; align-items: flex-start; gap: 11px; text-align: left; padding: 12px;
   border: 1px solid var(--line); border-radius: 14px; background: #fff; cursor: pointer;

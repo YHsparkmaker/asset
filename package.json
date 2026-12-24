@@ -1,6 +1,6 @@
 {
   "name": "asset-check-assistant",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "description": "学校固定资产条码核对小工具：手机拍照或摄像头扫码，导入 Excel/CSV 台账并导出核对结果。",
   "type": "module",

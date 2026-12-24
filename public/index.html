@@ -229,7 +229,7 @@
   </main>
 
   <footer class="footer">
-    <span>资产盘点助手 v1.2.0</span>
+    <span>资产盘点助手 v1.3.0</span>
     <span class="dot">·</span>
     <button type="button" id="btnHelpFooter" class="link-btn">使用说明</button>
     <span class="dot">·</span>
@@ -256,7 +256,7 @@
         </button>
         <button type="button" class="export-option" id="btnImportPresetEntry">
           <span class="export-icon export-icon-amber"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="4" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="11" width="16" height="4" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="17" width="10" height="3" rx="1.2" stroke="currentColor" stroke-width="1.8"/></svg></span>
-          <span class="export-copy"><strong>从导入预设选择</strong><small id="importPresetEntryHint">高二责任书 12.21 · 可选择全部区域或单个班级 / 办公室</small></span>
+          <span class="export-copy"><strong>从导入预设选择</strong><small id="importPresetEntryHint">已内置高一、高二、高三责任书预设，可搜索并选择全部区域或单个班级 / 办公室</small></span>
           <svg class="export-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <p class="export-note">导入台账后切换为核对模式。若当前为记录模式且已有记录，会先提示并建议导出留档。</p>
@@ -273,9 +273,17 @@
         <button type="button" class="modal-close" data-close="presetModal" aria-label="关闭">×</button>
       </div>
       <div class="modal-body">
+        <div class="preset-search-row">
+          <label class="search-box preset-search" for="presetSearch">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <input type="search" id="presetSearch" placeholder="搜索预设或区域，如：高三、办公室、1班" autocomplete="off" enterkeyhint="search" aria-label="搜索预设或区域">
+            <button type="button" id="btnClearPresetSearch" class="clear-search" hidden aria-label="清空预设搜索">×</button>
+          </label>
+        </div>
+        <div class="preset-list-head"><span>选择预设</span><span id="presetSearchMeta"></span></div>
         <div class="preset-list" id="presetList"></div>
         <div class="preset-form">
-          <label class="field field-strong" for="presetScope"><span>导入范围 <i>可选择</i></span><select id="presetScope"></select></label>
+          <label class="field field-strong" for="presetScope"><span>导入范围 <i id="presetScopeTag">可选择</i></span><select id="presetScope"></select></label>
         </div>
         <div class="import-hint" id="presetHint"></div>
         <div class="preview-head"><strong>数据预览</strong><span id="presetPreviewMeta"></span></div>
@@ -390,7 +398,7 @@
         <button type="button" class="modal-close" data-close="helpModal" aria-label="关闭">×</button>
       </div>
       <div class="modal-body help-body">
-        <div class="help-step"><span>1</span><div><strong>直接记录，或导入台账核对</strong><p>未导入台账时默认是<b>记录模式</b>：扫码、拍照或手动输入的编号直接记入记录清单，同一编号重复扫描只累计次数，可随时导出 Excel / CSV。点击“导入台账”可选择本地 .xlsx / .xls / .csv，或从<b>内置导入预设</b>载入（如“高二责任书 12.21”，可选择全部 38 个区域或单个班级/办公室）；导入后切换为核对模式，工具会自动匹配编号、名称、型号、使用人与责任区域。</p></div></div>
+        <div class="help-step"><span>1</span><div><strong>直接记录，或导入台账核对</strong><p>未导入台账时默认是<b>记录模式</b>：扫码、拍照或手动输入的编号直接记入记录清单，同一编号重复扫描只累计次数，可随时导出 Excel / CSV。点击“导入台账”可选择本地 .xlsx / .xls / .csv，或从<b>内置导入预设</b>载入（内置“高一责任书 12.21”“高二责任书 12.21”“高三责任书 12.21”，支持按年级、班级、办公室等关键词搜索，选择全部区域或单个区域）；导入后切换为核对模式，工具会自动匹配编号、名称、型号、使用人与责任区域。</p></div></div>
         <div class="help-step"><span>2</span><div><strong>扫码核对</strong><p><b>实时连扫：</b>需要 HTTPS 或电脑本机 localhost 访问，开启后把条码放进取景框，同一张标签一直停留只记一次，移开再扫会提示“重复扫描”。<br><b>拍照识别：</b>局域网 HTTP 也能用，点“拍照识别”直接调用系统相机；照片可以略倾斜，工具会自动裁剪放大并做小角度纠偏。<br><b>手动输入：</b>支持一次粘贴多行编号。</p></div></div>
         <div class="help-step"><span>3</span><div><strong>导出结果</strong><p>记录模式可导出扫码记录 Excel / CSV（编号、扫码次数、首次与最近记录时间）；核对模式生成完整台账，带“已核对/未核对”状态、未核对清单和异常条码清单。记录保存在当前浏览器中，刷新页面不会丢；换手机或清理浏览器数据前请先导出。</p></div></div>
         <div class="help-tip"><strong>让识别更快更准</strong><ul><li>让条码占画面宽度约一半，手机与标签尽量平行，对焦清晰后再拍。</li><li>避免反光和手指遮挡；光线不足时可用实时连扫右上角的补光灯。</li><li>优先用“拍照识别”或部署到 HTTPS 后使用实时连扫；识别引擎全部内置于本工具，不依赖外网。</li></ul></div>

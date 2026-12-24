@@ -5,7 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var APP_VERSION = '1.2.0';
+  var APP_VERSION = '1.3.0';
   var UNDO_LIMIT = 20;
   var indexCache = new WeakMap();
 
@@ -347,6 +347,29 @@
       isDemo: false,
       presetId: preset.id || ''
     };
+  }
+
+  // 预设搜索：空格分隔的多个关键词需同时命中（不区分大小写）。
+  // 预设标题/年级/文件名命中时 titleMatch=true（可导入整个预设）；区域按工作表名命中。
+  function searchPresets(presets, query) {
+    var list = Array.isArray(presets) ? presets : [];
+    var tokens = String(query == null ? '' : query).toLowerCase().split(/\s+/).filter(Boolean);
+    var out = [];
+    list.forEach(function (preset) {
+      if (!preset) return;
+      var strictText = [preset.title, preset.sourceName, preset.gradeName].filter(Boolean).join(' ').toLowerCase();
+      var titleMatch = tokens.every(function (t) { return strictText.indexOf(t) !== -1; });
+      var scopes = [];
+      (preset.sheets || []).forEach(function (sheet) {
+        var name = String(sheet && sheet.name || '');
+        var lower = name.toLowerCase();
+        if (tokens.every(function (t) { return lower.indexOf(t) !== -1; })) scopes.push(name);
+      });
+      if (!tokens.length || titleMatch || scopes.length) {
+        out.push({ preset: preset, titleMatch: titleMatch, scopes: scopes });
+      }
+    });
+    return out;
   }
 
   function getIndex(state) {
@@ -837,6 +860,7 @@
     autoMapColumns: autoMapColumns,
     buildLedger: buildLedger,
     buildPresetLedger: buildPresetLedger,
+    searchPresets: searchPresets,
     createState: createState,
     isRecordMode: isRecordMode,
     getIndex: getIndex,
