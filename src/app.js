@@ -1630,12 +1630,6 @@
     try {
       var info = await AssetPdfSign.getSigningInfo();
       signingInfo = info;
-      if (info.signingEnabled === false) {
-        box.className = 'sign-service is-error';
-        $('signServiceText').innerHTML = '<div><b>在线签发服务未配置签发授权码</b> · 为防他人冒用签发，服务端未配置授权码时已禁止签发。请联系管理员在服务端配置 <code>SIGN_PASSCODE</code> 后重启服务。</div>';
-        $('btnIssueSignedPdf').disabled = true;
-        return info;
-      }
       box.className = 'sign-service is-ok';
       var subjText = AssetPdfSign.subjectDisplay(info.subject) || info.subjectText || '';
       var rootText = info.rootSubjectText || AssetPdfSign.subjectDisplay(info.rootSubject) || '';
@@ -1667,7 +1661,6 @@
       '<div class="sign-stat"><span>扫码 / 拍照核对</span><strong>' + formatCount(a.scanCodes) + ' 个编号</strong><small>' + formatCount(a.scanEvents) + ' 次识别（连扫 ' + formatCount(a.cameraEvents) + ' · 拍照 ' + formatCount(a.photoEvents) + '）</small></div>' +
       '<div class="sign-stat' + (hasAnomaly ? ' is-warn' : '') + '"><span>异常情况</span><strong>' + formatCount(a.anomalyCount) + ' 项</strong><small>未核对 ' + formatCount(a.unmatchedRows) + ' 条 · 未登记条码 ' + formatCount(a.unknownCodes) + ' 种' + (a.unknownCodes > 0 ? '（扫 ' + formatCount(a.unknownScans) + ' 次）' : '') + '</small></div>';
     $('signOperator').value = prefs.signOperator || '';
-    $('signPasscode').value = '';
     $('signNote').textContent = '';
     $('signNote').className = 'import-note';
     $('btnIssueSignedPdf').disabled = true;
@@ -1684,13 +1677,6 @@
       $('signNote').className = 'import-note is-warn';
       $('signNote').textContent = '请先填写经办人姓名（会显示在证明上）。';
       try { $('signOperator').focus(); } catch (e) {}
-      return;
-    }
-    var passcode = ($('signPasscode').value || '').trim();
-    if (!passcode) {
-      $('signNote').className = 'import-note is-warn';
-      $('signNote').textContent = '请输入签发授权码（向管理员获取）。公开下载的根证书是公钥证书，只能用于验签，不能用于签发。';
-      try { $('signPasscode').focus(); } catch (e) {}
       return;
     }
     if (operator.length > 40) operator = operator.slice(0, 40);
@@ -1725,7 +1711,7 @@
       var prepared = await AssetPdfSign.preparePdf({ pages: pages, info: info, payload: payload });
       var digest = await AssetPdfSign.digestPreparedPdf(prepared);
       btn.textContent = '正在请求在线数字签名…';
-      var signed = await AssetPdfSign.requestSignature(digest, issuedAt, passcode);
+      var signed = await AssetPdfSign.requestSignature(digest, issuedAt);
       var cmsBytes = base64ToBytesSafe(signed.cms);
       if (cmsBytes.length !== prepared.cmsHexLength / 2) {
         throw new Error('在线签名长度与预留签名域不一致，请刷新页面后重试');
@@ -1736,7 +1722,6 @@
       if (!check.valid) throw new Error('签发后自检未通过：' + (check.reason || '签名校验失败'));
       var filename = '资产核对完成证明_' + Core.fileStamp(issuedAt) + '.pdf';
       downloadBlob(new Blob([prepared.bytes], { type: 'application/pdf' }), filename);
-      $('signPasscode').value = '';
       closeModal('signModal');
       toast('已在线签发：' + filename);
     } catch (err) {

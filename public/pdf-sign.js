@@ -282,13 +282,12 @@
     if (!data.cmsLength || !data.subject || !data.certFingerprint) throw new Error('在线签发服务返回的信息不完整');
     return data;
   }
-  async function requestSignature(digestBytes, issuedAt, passcode) {
-    if (!passcode) throw new Error('请输入签发授权码（向管理员获取）');
+  async function requestSignature(digestBytes, issuedAt) {
     var resp;
     try {
       resp = await global.fetch(apiUrl('api/sign'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Sign-Passcode': String(passcode) },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ digest: bytesToBase64(digestBytes), issuedAt: issuedAt })
       });
     } catch (e) {
