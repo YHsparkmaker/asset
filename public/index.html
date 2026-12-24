@@ -229,13 +229,13 @@
   </main>
 
   <footer class="footer">
-    <span>资产盘点助手 v1.5.0</span>
+    <span>资产盘点助手 v1.6.0</span>
     <span class="dot">·</span>
     <button type="button" id="btnHelpFooter" class="link-btn">使用说明</button>
     <span class="dot">·</span>
     <button type="button" id="btnVerifyPdf" class="link-btn">验证签发 PDF</button>
     <span class="dot">·</span>
-    <button type="button" id="btnDownloadCert" class="link-btn">下载签发证书</button>
+    <button type="button" id="btnDownloadCert" class="link-btn" title="下载公钥根证书（仅用于验签，不能用于签发）">下载签发证书</button>
     <span class="dot">·</span>
     <span>本地处理，保护学校资产数据</span>
   </footer>
@@ -372,12 +372,13 @@
         <div class="sign-summary" id="signSummary"></div>
         <div class="form-grid sign-fields">
           <label class="field field-strong" for="signOperator"><span>经办人 <i>显示在证明上</i></span><input type="text" id="signOperator" maxlength="40" placeholder="例如：张老师" autocomplete="off"></label>
+          <label class="field field-strong" for="signPasscode"><span>签发授权码 <i>向管理员获取 · 仅本次使用</i></span><input type="password" id="signPasscode" maxlength="64" placeholder="输入签发授权码" autocomplete="off"></label>
         </div>
         <div class="sign-service" id="signServiceBox">
           <span class="sign-service-dot" aria-hidden="true"></span>
           <div id="signServiceText">正在连接在线签发服务…</div>
         </div>
-        <p class="form-help">导入台账后即可签发；未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发。证明写明台账总数、已核对数、未核对资产清单、连扫/拍照/手动输入/手工标记明细、未登记条码清单、签发时间与证书指纹等；签发后 PDF 任意内容被修改都会导致验签失败。签名证书由“星火智造 电子签章根证书”签发（自建 CA）；如 Acrobat 提示“签名有效性未知”，请点页脚“下载签发证书”并在 Acrobat 中信任该根证书。</p>
+        <p class="form-help">导入台账后即可签发；未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发。证明写明台账总数、已核对数、未核对资产清单、连扫/拍照/手动输入/手工标记明细、未登记条码清单、签发时间与证书指纹等；签发后 PDF 任意内容被修改都会导致验签失败。签名证书由“星火智造 电子签章根证书”签发（自建 CA）；如 Acrobat 提示“签名有效性未知”，请点页脚“下载签发证书”并在 Acrobat 中信任该根证书。<b>根证书是公钥证书，公开下载仅用于验签、不能用于签发；真正签发必须由服务器校验签发授权码</b>（授权码由管理员设置，不保存在浏览器、不写入 PDF）。</p>
         <div class="import-note" id="signNote"></div>
       </div>
       <div class="modal-foot">

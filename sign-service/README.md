@@ -17,12 +17,13 @@
 | --- | --- | --- |
 | GET | `/api/health` | 健康检查（生产 nginx 仅允许回环访问） |
 | GET | `/api/signing-info` | 签名主体、根证书主体、两级证书 SHA-256 指纹、有效期、算法、预留 CMS 长度、服务器时间 |
-| GET | `/api/signing-cert` | 下载根证书 DER（`application/pkix-cert`）；页脚“下载签发证书”使用该接口，供 Acrobat/系统添加信任 |
-| POST | `/api/sign` | 请求体 `{"digest":"<32字节SHA-256的Base64>","issuedAt":<毫秒时间戳>}`；返回 `{"ok":true,"cms":"<Base64 DER>","cmsLength":N,"signingTime":"..."}` |
+| GET | `/api/signing-cert` | **公开**下载根证书 DER（`application/pkix-cert`）；仅含公钥证书，只能用于验签，无法据此签发；页脚“下载签发证书”使用该接口 |
+| POST | `/api/sign` | **必须携带 `X-Sign-Passcode: <签发授权码>`**；请求体 `{"digest":"<32字节SHA-256的Base64>","issuedAt":<毫秒时间戳>}`；返回 `{"ok":true,"cms":"<Base64 DER>","cmsLength":N,"signingTime":"..."}`；未带/错误授权码返回 401，未配置 `SIGN_PASSCODE` 返回 503（fail-closed） |
 
 - `digest` 必须是 32 字节的 SHA-256 摘要；服务只看到摘要，看不到台账或 PDF 内容。
 - `issuedAt` 必须在服务器当前时间 ±10 分钟内；建议客户端使用 `/api/signing-info` 返回的 `serverTime`。
-- 每 IP 每分钟最多 240 次请求，超出返回 429；签名 POST 请求体 ≤4KB。
+- 每 IP 每分钟最多 240 次请求，超出返回 429；签发授权码错误每 IP 每分钟最多 10 次，超出暂时返回 429；签名 POST 请求体 ≤4KB。
+- 授权码以 SHA-256 哈希与请求头值做常量时间比较，不落日志；浏览器仅在本次签发请求的内存输入中发送，不保存、不写入 PDF、不进入 git。
 - CMS 内 `certificates [0]` 同时包含签名证书与根证书；浏览器验签与 OpenSSL 都能完成链校验。
 
 ## 环境变量
@@ -36,6 +37,7 @@
 | `SIGN_CN` | `星火智造` | 签名证书 CN（Acrobat 签名面板“签名者”显示此名）；仅首次生效 |
 | `SIGN_ROOT_ORG` | 同 `SIGN_ORG` | 根证书 O；仅首次生效 |
 | `SIGN_ROOT_CN` | `<SIGN_ORG> 电子签章根证书` | 根证书 CN；仅首次生效 |
+| `SIGN_PASSCODE` | 无（空则禁止签发） | **签发授权码**；生产通过 `/opt/asset-sign/sign.env`（600，root）提供；建议至少 12 位随机；不要提交到仓库 |
 
 > 身份生成后以 `data/meta.json` 和 `data/*.der` 为准，修改环境变量不会改写已有证书。要更换签发主体/重建根 CA，请备份并清空 `data/` 后重启（旧 PDF 仍凭内嵌旧证书验签）。
 
@@ -43,7 +45,7 @@
 
 ```powershell
 # 首次启动在 data/ 生成根 CA、签名证书与两份私钥（key.pem / root-key.pem，600）
-$env:PORT='8795'; node sign-service/server.mjs
+$env:PORT='8795'; $env:SIGN_PASSCODE='本地测试用长授权码'; node sign-service/server.mjs
 
 # 联调前端（把 /api/* 代理到本地签发服务）
 $env:ASSET_SIGN_ORIGIN='http://127.0.0.1:8795'; npm start
@@ -68,7 +70,18 @@ Environment=DATA_DIR=/opt/asset-sign/data
 Environment=SIGN_ORG=星火智造
 Environment=SIGN_CN=星火智造
 Environment=SIGN_ROOT_CN=星火智造 电子签章根证书
+EnvironmentFile=/opt/asset-sign/sign.env
 ExecStart=/usr/local/bin/node /opt/asset-sign/server.mjs
+```
+
+`/opt/asset-sign/sign.env`（**root 所有，600**，不要写进仓库或静态站点）：
+
+```bash
+umask 077
+printf 'SIGN_PASSCODE=%s\n' "$(openssl rand -base64 18 | tr -d '\n')" > /opt/asset-sign/sign.env
+chmod 600 /opt/asset-sign/sign.env
+# 查看/修改授权码（修改后需 systemctl restart asset-sign）：
+# cat /opt/asset-sign/sign.env
 ```
 
 权限：
@@ -93,6 +106,9 @@ systemctl restart asset-sign && systemctl status asset-sign
 curl -s http://127.0.0.1:8795/api/signing-info | python3 -m json.tool | head -30
 curl -s https://asset.sparkmaker.online/api/signing-cert -o /tmp/sparkmaker-root.cer
 openssl x509 -inform DER -in /tmp/sparkmaker-root.cer -noout -subject -issuer -dates -fingerprint -sha256
+# 未带授权码应返回 401；带正确授权码可请求签名：
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://asset.sparkmaker.online/api/sign -H 'Content-Type: application/json' --data '{"digest":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","issuedAt":0}'
+curl -s -X POST http://127.0.0.1:8795/api/sign -H 'Content-Type: application/json' -H "X-Sign-Passcode: $(sed -n 's/^SIGN_PASSCODE=//p' /opt/asset-sign/sign.env)" --data "{\"digest\":\"$(printf '\\0%.0s' {1..32} | base64 -w0)\",\"issuedAt\":$(($(date +%s%3N)))}" | head -c 120; echo
 # 签名链与 CMS 独立验签：
 openssl verify -CAfile /opt/asset-sign/data/root-cert.pem -purpose any /opt/asset-sign/data/cert.pem
 openssl cms -verify -inform DER -in cms.der -content signed.bin -binary -noverify
@@ -122,11 +138,13 @@ openssl cms -verify -inform DER -in cms.der -content signed.bin -binary -noverif
 ## 备份 / 轮换 / 回滚
 
 - **备份**：备份整个 `data/`，尤其是 `key.pem`（签名私钥）、`root-key.pem`（根 CA 私钥）、`root-cert.der`、`cert.der`、`meta.json`；均仅 root 可读。丢失后重启会生成新根 CA 与新证书，指纹变化，旧 PDF 仍可凭内嵌旧链验签，但客户端需要重新信任新根证书。**私钥不进入 git**（`sign-service/data/` 已 ignored）。
+- **签发授权码备份**：`/opt/asset-sign/sign.env`（600，root）；另外妥善保存一份，丢失后可在服务器重新生成并重启服务。
 - **轮换**：停服务 → 备份并移走 `data/` →（可选调整 `SIGN_ORG/SIGN_CN/SIGN_ROOT_CN`）→ 启动服务生成新根 CA 与签名证书；在页面签发弹窗核对新指纹并下载新的根证书重新信任。
 - **回滚**：恢复旧 `data/` 后重启 `asset-sign`；或仅回退 `server.mjs` 时需同时恢复对应的旧数据目录（旧格式没有 root 文件）。已签发 PDF 永远自包含证书链，不受服务端回滚影响。
 
 ## 安全说明
 
 - 证书链为平台自建私有 CA（不是公共 CA/AATL 信任机构）。Acrobat 或第三方阅读器只有在信任根证书后才把签名状态显示为有效；浏览器页面验签不依赖系统信任库，会直接校验证书链签名并显示根证书指纹，供人工比对。
+- **公开根证书不等于可签发**：根证书与签名证书都只含公钥；签发必须有服务器上的私钥 `key.pem`，且 `/api/sign` 强制校验 `SIGN_PASSCODE`。把根证书交给用户或全部电脑只是让它们能验证本平台签发的 PDF，不能据此伪造签名。签发授权码才是签发权限凭据，请只发给管理员/经办人；泄露后修改 `sign.env` 并重启服务即可立即作废旧授权码。
 - 根证书私钥 `root-key.pem` 只用于签发签名证书，平时不参与在线请求；如担心暴露可离线保存并从在线目录移除（但需自行保管用于未来续签）。当前实现为方便自动生成/轮换将两把私钥都放在仅服务用户可读的 data 目录。
 - 服务不保存台账、PDF 或签名记录；请求日志只记录摘要前 16 位十六进制与签发时间。接口只接收 32 字节摘要，有按 IP 限流；如需限制校外调用，可在 nginx 增加来源白名单或统一身份鉴权。

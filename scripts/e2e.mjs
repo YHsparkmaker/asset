@@ -90,11 +90,12 @@ const base = `http://127.0.0.1:${port}`;
 // 启动本地“在线签发服务”供端到端测试（真实 RSA-2048 + X.509 + PKCS#7）
 const signPort = await freePort();
 const signOrigin = `http://127.0.0.1:${signPort}`;
+const E2E_PASSCODE = 'e2e-sign-passcode-2026-xyz';
 const signDataDir = path.join(os.tmpdir(), 'asset-sign-e2e-' + process.pid);
 await fsp.rm(signDataDir, { recursive: true, force: true });
 const signServer = spawn(process.execPath, [path.join(root, 'sign-service', 'server.mjs')], {
   cwd: root,
-  env: { ...process.env, PORT: String(signPort), HOST: '127.0.0.1', DATA_DIR: signDataDir, SIGN_ORG: '星火智造', SIGN_CN: '星火智造' },
+  env: { ...process.env, PORT: String(signPort), HOST: '127.0.0.1', DATA_DIR: signDataDir, SIGN_ORG: '星火智造', SIGN_CN: '星火智造', SIGN_PASSCODE: E2E_PASSCODE },
   stdio: ['ignore', 'pipe', 'pipe']
 });
 let signServerLog = '';
@@ -403,6 +404,29 @@ try {
     await page.locator('#btnConfirmImport').click();
     await page.locator('#workspace').waitFor({ state: 'visible' });
     eq(await page.locator('#statTotal').innerText(), '5');
+    // 签发接口必须鉴权：无授权码 / 错误授权码均 401；根证书与签发信息可公开读取（仅验签用）
+    const dummyDigest = Buffer.alloc(32, 7).toString('base64');
+    const unauthRes = await fetch(base + '/api/sign', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ digest: dummyDigest, issuedAt: Date.now() })
+    });
+    eq(unauthRes.status, 401, '未带签发授权码应被拒绝');
+    const unauthJson = await unauthRes.json();
+    eq(unauthJson.ok, false); assert(String(unauthJson.message).includes('授权码'), '应提示授权码错误：' + JSON.stringify(unauthJson));
+    assert(!unauthJson.cms && !unauthJson.cmsLength, '未授权响应不得包含签名数据');
+    const wrongAuthRes = await fetch(base + '/api/sign', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sign-Passcode': 'wrong-passcode' },
+      body: JSON.stringify({ digest: dummyDigest, issuedAt: Date.now() })
+    });
+    eq(wrongAuthRes.status, 401, '错误签发授权码应被拒绝');
+    await wrongAuthRes.text();
+    const publicInfo = await (await fetch(base + '/api/signing-info')).json();
+    eq(publicInfo.passcodeRequired, true, '应声明签发需要授权码');
+    eq(publicInfo.signingEnabled, true, '测试服务应已配置签发授权码');
+    eq(publicInfo.version, '1.2.0');
+    const publicCert = await fetch(base + '/api/signing-cert');
+    eq(publicCert.status, 200, '根证书应可公开下载用于验签'); eq(publicCert.headers.get('content-type'), 'application/pkix-cert');
+    await publicCert.arrayBuffer();
 
     // 1) 一条都没核对时：签发入口可用；弹窗把 5 条未核对列为异常情况
     await page.locator('#btnExport').click();
@@ -424,6 +448,7 @@ try {
     assert(signInfo0.subject.org === '星火智造' && signInfo0.subject.cn === '星火智造', '签名证书主体应为星火智造');
     assert(signInfo0.rootSubject && signInfo0.rootSubject.cn === '星火智造 电子签章根证书' && signInfo0.chain === true, '应返回根证书信息：' + JSON.stringify(signInfo0.rootSubject));
     assert(svcText.includes('星火智造 电子签章根证书') && svcText.includes('根证书 SHA-256'), '签发弹窗应显示根证书与指纹：' + svcText);
+    eq(await page.locator('#signPasscode').inputValue(), '', '打开签发弹窗时授权码输入框应为空');
     const sum0 = (await page.locator('#signSummary').innerText()).replace(/\s+/g, ' ');
     assert(sum0.includes('0 / 5') && sum0.includes('未核对 5 条（按异常情况列示）'), '未核对应显示为异常：' + sum0);
     assert(sum0.includes('异常情况 5 项') && sum0.includes('未核对 5 条 · 未登记条码 0 种'), '异常情况应包含未核对资产：' + sum0);
@@ -473,6 +498,20 @@ try {
     await page.waitForTimeout(160);
     assert((await page.locator('#signNote').innerText()).includes('经办人'), '未填经办人应提示');
     await page.locator('#signOperator').fill('张老师');
+    // 未填授权码：前端直接拦截并说明公钥证书不能用于签发
+    await page.locator('#btnIssueSignedPdf').click();
+    await page.waitForTimeout(140);
+    const emptyAuthNote = await page.locator('#signNote').innerText();
+    assert(emptyAuthNote.includes('签发授权码') && emptyAuthNote.includes('公钥证书') && emptyAuthNote.includes('不能用于签发'), '未填授权码应提示且说明证书只能验签：' + emptyAuthNote);
+    // 错误授权码：服务器 401 拒绝，不产生下载
+    await page.locator('#signPasscode').fill('wrong-passcode-123');
+    await page.locator('#btnIssueSignedPdf').click();
+    await page.waitForFunction(() => /授权码错误|未授权/.test(document.querySelector('#signNote').innerText), null, { timeout: 8000 });
+    const wrongAuthNote = await page.locator('#signNote').innerText();
+    assert(wrongAuthNote.includes('授权码错误或未授权'), '错误授权码应由服务端拒绝：' + wrongAuthNote);
+    assert(await page.locator('#signModal').isVisible(), '授权失败后签发弹窗应保留');
+    // 正确授权码：成功签发
+    await page.locator('#signPasscode').fill(E2E_PASSCODE);
     await page.screenshot({ path: path.join(shotDir, 'sign-modal.png') });
     const [dlPartial] = await Promise.all([
       page.waitForEvent('download', { timeout: 45000 }),
@@ -551,6 +590,8 @@ try {
     assert(sumFull.includes('5 / 5') && sumFull.includes('全部核对完成 · 未核对 0 条'), '全部核对预览应显示 5/5：' + sumFull);
     assert(sumFull.includes('异常情况 1 项') && sumFull.includes('未核对 0 条 · 未登记条码 1 种'), '全部核对后异常情况应只剩未登记条码：' + sumFull);
     if (!(await page.locator('#signOperator').inputValue())) await page.locator('#signOperator').fill('张老师');
+    eq(await page.locator('#signPasscode').inputValue(), '', '重新打开签发弹窗时不应保留上次的授权码');
+    await page.locator('#signPasscode').fill(E2E_PASSCODE);
     const [dlFull] = await Promise.all([
       page.waitForEvent('download', { timeout: 45000 }),
       page.locator('#btnIssueSignedPdf').click()
@@ -583,7 +624,9 @@ try {
     await page.screenshot({ path: path.join(shotDir, 'verify-valid.png') });
     await page.locator('#verifyModal .modal-foot [data-close]').click();
 
-    eq(errors.length, 0, '在线签发 / 验签不应有 JS 错误：' + errors.join(' | '));
+    const unexpectedErrors = errors.filter(e => !/401 \(Unauthorized\)/.test(e));
+    eq(unexpectedErrors.length, 0, '在线签发 / 验签不应有未预期 JS 错误：' + unexpectedErrors.join(' | '));
+    assert(errors.every(e => /401 \(Unauthorized\)/.test(e)), '唯一允许的浏览器网络错误是故意用错授权码触发的 401：' + errors.join(' | '));
     await context.close();
     await signBrowser.close();
     await fsp.rm(partialPath, { force: true }).catch(() => {});

@@ -4,8 +4,10 @@
  * 职责：持有“星火智造 电子签章根证书”签发的 RSA-2048 签名私钥与证书链（根 CA + 签名证书），
  *       只接受“文件摘要 + 签发时间”并返回 PKCS#7 分离签名；根证书可下载后导入 Acrobat/系统信任。
  * 不接触台账、不保存任何核对数据；私钥不出服务器。
+ * 根证书可公开下载（仅公钥证书，用于验签）；签发接口必须携带管理员设置的签发授权码 SIGN_PASSCODE。
  * 环境变量：HOST(默认 127.0.0.1) PORT(默认 8795) DATA_DIR(默认 ./data)
  *          SIGN_ORG(默认 星火智造) SIGN_CN(签名证书 CN，默认 星火智造) SIGN_ROOT_CN(根证书 CN)
+ *          SIGN_PASSCODE(签发授权码；未配置时 /api/sign 拒绝一切签发请求)
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -25,7 +27,9 @@ const ROOT_CN = process.env.SIGN_ROOT_CN || (ORG + ' 电子签章根证书');
 const LEAF_DAYS = 3650;
 const ROOT_DAYS = 365 * 15;
 const CERT_DAYS = 3650;
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
+const SIGN_PASSCODE = process.env.SIGN_PASSCODE || '';
+const PASSCODE_HASH = SIGN_PASSCODE ? crypto.createHash('sha256').update(SIGN_PASSCODE, 'utf8').digest() : null;
 
 const OIDS = {
   sha256: '2.16.840.1.101.3.4.2.1',
@@ -347,6 +351,27 @@ function allowRequest(ip) {
   }
   return bucket.count <= 240;
 }
+const authFailures = new Map();
+function checkSignAuth(req, ip) {
+  if (!PASSCODE_HASH) return { ok: false, status: 503, message: '签发服务未配置签发授权码，暂时禁止签发' };
+  const provided = String(req.headers['x-sign-passcode'] || '');
+  if (provided) {
+    const providedHash = crypto.createHash('sha256').update(provided, 'utf8').digest();
+    if (crypto.timingSafeEqual(providedHash, PASSCODE_HASH)) {
+      authFailures.delete(ip);
+      return { ok: true };
+    }
+  }
+  const now = Date.now();
+  let rec = authFailures.get(ip);
+  if (!rec || now - rec.start > 60000) { rec = { start: now, count: 0 }; authFailures.set(ip, rec); }
+  rec.count++;
+  if (authFailures.size > 5000) {
+    for (const [k, v] of authFailures) if (now - v.start > 120000) authFailures.delete(k);
+  }
+  if (rec.count > 10) return { ok: false, status: 429, message: '签发授权码错误次数过多，请稍后重试' };
+  return { ok: false, status: 401, message: '签发授权码错误或未授权' };
+}
 function sendJson(res, statusCode, data, extraHeaders) {
   const body = Buffer.from(JSON.stringify(data));
   res.writeHead(statusCode, Object.assign({
@@ -383,6 +408,7 @@ const server = http.createServer(async (req, res) => {
         subject: { org: identity.org, cn: identity.cn },
         rootSubject: { org: identity.rootOrg, cn: identity.rootCn },
         certFingerprint: identity.fingerprint, rootCertFingerprint: identity.rootFingerprint,
+        signingEnabled: !!PASSCODE_HASH, passcodeRequired: true,
         keyCreatedAt: identity.createdAt
       });
       return;
@@ -416,6 +442,8 @@ const server = http.createServer(async (req, res) => {
         rootCertFingerprint: identity.rootFingerprint,
         rootCertFingerprintGrouped: rootFingerprintGrouped,
         chain: true,
+        passcodeRequired: true,
+        signingEnabled: !!PASSCODE_HASH,
         serialHex: hex(identity.serialValue),
         notBefore: identity.notBefore.toISOString(),
         notAfter: identity.notAfter.toISOString(),
@@ -432,6 +460,11 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/sign') {
       if (req.method !== 'POST') {
         sendJson(res, 405, { ok: false, message: '请使用 POST 请求' }, { Allow: 'POST' });
+        return;
+      }
+      const auth = checkSignAuth(req, ip);
+      if (!auth.ok) {
+        sendJson(res, auth.status, { ok: false, message: auth.message });
         return;
       }
       const ct = String(req.headers['content-type'] || '');
@@ -484,6 +517,12 @@ server.listen(PORT, HOST, () => {
   console.log(`[asset-sign] 签名证书 SHA-256：${fingerprintGrouped}`);
   console.log(`[asset-sign] 根证书主体：${rootSubjectText}`);
   console.log(`[asset-sign] 根证书 SHA-256：${rootFingerprintGrouped}`);
+  if (PASSCODE_HASH) {
+    if (SIGN_PASSCODE.length < 8) console.warn('[asset-sign] 警告：签发授权码过短，建议至少 12 位');
+    console.log('[asset-sign] 签发授权码：已配置（/api/sign 需携带 X-Sign-Passcode）');
+  } else {
+    console.warn('[asset-sign] 未配置 SIGN_PASSCODE：/api/sign 已禁止签发（fail-closed）');
+  }
   console.log(`[asset-sign] 预留 CMS 长度：${CMS_LENGTH} 字节；数据目录：${DATA_DIR}`);
 });
 for (const sig of ['SIGINT', 'SIGTERM']) {

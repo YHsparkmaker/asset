@@ -58,6 +58,7 @@ const server = http.createServer(async (req, res) => {
       const proxyHeaders = { 'x-real-ip': req.socket.remoteAddress || '' };
       if (req.headers['content-type']) proxyHeaders['content-type'] = req.headers['content-type'];
       if (req.headers['content-length']) proxyHeaders['content-length'] = req.headers['content-length'];
+      if (req.headers['x-sign-passcode']) proxyHeaders['x-sign-passcode'] = req.headers['x-sign-passcode'];
       const upstream = http.request({
         protocol: target.protocol, hostname: target.hostname, port: target.port,
         method: req.method, path: target.pathname + target.search,

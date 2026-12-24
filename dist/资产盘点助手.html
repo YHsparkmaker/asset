@@ -991,13 +991,13 @@ a { color: var(--primary); }
   </main>
 
   <footer class="footer">
-    <span>资产盘点助手 v1.5.0</span>
+    <span>资产盘点助手 v1.6.0</span>
     <span class="dot">·</span>
     <button type="button" id="btnHelpFooter" class="link-btn">使用说明</button>
     <span class="dot">·</span>
     <button type="button" id="btnVerifyPdf" class="link-btn">验证签发 PDF</button>
     <span class="dot">·</span>
-    <button type="button" id="btnDownloadCert" class="link-btn">下载签发证书</button>
+    <button type="button" id="btnDownloadCert" class="link-btn" title="下载公钥根证书（仅用于验签，不能用于签发）">下载签发证书</button>
     <span class="dot">·</span>
     <span>本地处理，保护学校资产数据</span>
   </footer>
@@ -1134,12 +1134,13 @@ a { color: var(--primary); }
         <div class="sign-summary" id="signSummary"></div>
         <div class="form-grid sign-fields">
           <label class="field field-strong" for="signOperator"><span>经办人 <i>显示在证明上</i></span><input type="text" id="signOperator" maxlength="40" placeholder="例如：张老师" autocomplete="off"></label>
+          <label class="field field-strong" for="signPasscode"><span>签发授权码 <i>向管理员获取 · 仅本次使用</i></span><input type="password" id="signPasscode" maxlength="64" placeholder="输入签发授权码" autocomplete="off"></label>
         </div>
         <div class="sign-service" id="signServiceBox">
           <span class="sign-service-dot" aria-hidden="true"></span>
           <div id="signServiceText">正在连接在线签发服务…</div>
         </div>
-        <p class="form-help">导入台账后即可签发；未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发。证明写明台账总数、已核对数、未核对资产清单、连扫/拍照/手动输入/手工标记明细、未登记条码清单、签发时间与证书指纹等；签发后 PDF 任意内容被修改都会导致验签失败。签名证书由“星火智造 电子签章根证书”签发（自建 CA）；如 Acrobat 提示“签名有效性未知”，请点页脚“下载签发证书”并在 Acrobat 中信任该根证书。</p>
+        <p class="form-help">导入台账后即可签发；未完成核对（未登记）的资产按异常情况列示并附清单，同样可正常签发。证明写明台账总数、已核对数、未核对资产清单、连扫/拍照/手动输入/手工标记明细、未登记条码清单、签发时间与证书指纹等；签发后 PDF 任意内容被修改都会导致验签失败。签名证书由“星火智造 电子签章根证书”签发（自建 CA）；如 Acrobat 提示“签名有效性未知”，请点页脚“下载签发证书”并在 Acrobat 中信任该根证书。<b>根证书是公钥证书，公开下载仅用于验签、不能用于签发；真正签发必须由服务器校验签发授权码</b>（授权码由管理员设置，不保存在浏览器、不写入 PDF）。</p>
         <div class="import-note" id="signNote"></div>
       </div>
       <div class="modal-foot">
@@ -1273,7 +1274,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var APP_VERSION = '1.5.0';
+  var APP_VERSION = '1.6.0';
   var UNDO_LIMIT = 20;
   var indexCache = new WeakMap();
 
@@ -3464,12 +3465,13 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     if (!data.cmsLength || !data.subject || !data.certFingerprint) throw new Error('在线签发服务返回的信息不完整');
     return data;
   }
-  async function requestSignature(digestBytes, issuedAt) {
+  async function requestSignature(digestBytes, issuedAt, passcode) {
+    if (!passcode) throw new Error('请输入签发授权码（向管理员获取）');
     var resp;
     try {
       resp = await global.fetch(apiUrl('api/sign'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Sign-Passcode': String(passcode) },
         body: JSON.stringify({ digest: bytesToBase64(digestBytes), issuedAt: issuedAt })
       });
     } catch (e) {
@@ -5545,6 +5547,12 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
     try {
       var info = await AssetPdfSign.getSigningInfo();
       signingInfo = info;
+      if (info.signingEnabled === false) {
+        box.className = 'sign-service is-error';
+        $('signServiceText').innerHTML = '<div><b>在线签发服务未配置签发授权码</b> · 为防他人冒用签发，服务端未配置授权码时已禁止签发。请联系管理员在服务端配置 <code>SIGN_PASSCODE</code> 后重启服务。</div>';
+        $('btnIssueSignedPdf').disabled = true;
+        return info;
+      }
       box.className = 'sign-service is-ok';
       var subjText = AssetPdfSign.subjectDisplay(info.subject) || info.subjectText || '';
       var rootText = info.rootSubjectText || AssetPdfSign.subjectDisplay(info.rootSubject) || '';
@@ -5576,6 +5584,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       '<div class="sign-stat"><span>扫码 / 拍照核对</span><strong>' + formatCount(a.scanCodes) + ' 个编号</strong><small>' + formatCount(a.scanEvents) + ' 次识别（连扫 ' + formatCount(a.cameraEvents) + ' · 拍照 ' + formatCount(a.photoEvents) + '）</small></div>' +
       '<div class="sign-stat' + (hasAnomaly ? ' is-warn' : '') + '"><span>异常情况</span><strong>' + formatCount(a.anomalyCount) + ' 项</strong><small>未核对 ' + formatCount(a.unmatchedRows) + ' 条 · 未登记条码 ' + formatCount(a.unknownCodes) + ' 种' + (a.unknownCodes > 0 ? '（扫 ' + formatCount(a.unknownScans) + ' 次）' : '') + '</small></div>';
     $('signOperator').value = prefs.signOperator || '';
+    $('signPasscode').value = '';
     $('signNote').textContent = '';
     $('signNote').className = 'import-note';
     $('btnIssueSignedPdf').disabled = true;
@@ -5592,6 +5601,13 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       $('signNote').className = 'import-note is-warn';
       $('signNote').textContent = '请先填写经办人姓名（会显示在证明上）。';
       try { $('signOperator').focus(); } catch (e) {}
+      return;
+    }
+    var passcode = ($('signPasscode').value || '').trim();
+    if (!passcode) {
+      $('signNote').className = 'import-note is-warn';
+      $('signNote').textContent = '请输入签发授权码（向管理员获取）。公开下载的根证书是公钥证书，只能用于验签，不能用于签发。';
+      try { $('signPasscode').focus(); } catch (e) {}
       return;
     }
     if (operator.length > 40) operator = operator.slice(0, 40);
@@ -5626,7 +5642,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       var prepared = await AssetPdfSign.preparePdf({ pages: pages, info: info, payload: payload });
       var digest = await AssetPdfSign.digestPreparedPdf(prepared);
       btn.textContent = '正在请求在线数字签名…';
-      var signed = await AssetPdfSign.requestSignature(digest, issuedAt);
+      var signed = await AssetPdfSign.requestSignature(digest, issuedAt, passcode);
       var cmsBytes = base64ToBytesSafe(signed.cms);
       if (cmsBytes.length !== prepared.cmsHexLength / 2) {
         throw new Error('在线签名长度与预留签名域不一致，请刷新页面后重试');
@@ -5637,6 +5653,7 @@ window.ASSET_IMPORT_PRESETS = [{"id":"gaoyi-responsibility-20261221","title":"�
       if (!check.valid) throw new Error('签发后自检未通过：' + (check.reason || '签名校验失败'));
       var filename = '资产核对完成证明_' + Core.fileStamp(issuedAt) + '.pdf';
       downloadBlob(new Blob([prepared.bytes], { type: 'application/pdf' }), filename);
+      $('signPasscode').value = '';
       closeModal('signModal');
       toast('已在线签发：' + filename);
     } catch (err) {
